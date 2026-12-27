@@ -1,0 +1,51 @@
+{
+  "ref_id": "REF-SNP-SWITCH-XROAD",
+  "video": {
+    "file": "VErDHqYFUfc.mp4",
+    "width": 640,
+    "height": 360,
+    "fps": 29.97,
+    "frame_count": 9818,
+    "duration_s": 327.594
+  },
+  "segment": {
+    "start_s": 54.0,
+    "end_s": 58.0,
+    "frame_start": 1618,
+    "frame_end": 1738,
+    "frames_analyzed": 120,
+    "tile_stride_frames": 5
+  },
+  "motion_stats": {
+    "bg_flow_mag_mean": 1.903,
+    "bg_flow_mag_p95": 6.588,
+    "bg_dy_min": -3.487,
+    "bg_dy_max": 2.49,
+    "wpn_flow_mag_mean": 1.792,
+    "wpn_flow_mag_p95": 6.445,
+    "center_luma_mean": 120.05,
+    "center_luma_max": 148.46
+  },
+  "scope_segments_s": [
+    [
+      53.987,
+      57.958,
+      3.971
+    ]
+  ],
+  "high_motion_or_cut_times_s": [],
+  "audio_onsets": {
+    "count": 2,
+    "peak_times_s": [
+      55.69,
+      55.77
+    ],
+    "peak_intervals_s": [
+      0.08
+    ]
+  },
+  "artifacts": {
+    "contact_sheet": "REF-SNP-SWITCH-XROAD_sheet.png",
+    "curves_plot": "REF-SNP-SWITCH-XROAD_curves.png"
+  }
+}

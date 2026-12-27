@@ -1,0 +1,101 @@
+{
+  "ref_id": "REF-WPN-M4A1-01",
+  "video": {
+    "file": "KomsNOHnBdQ.mp4",
+    "width": 400,
+    "height": 300,
+    "fps": 30.0,
+    "frame_count": 2230,
+    "duration_s": 74.333
+  },
+  "segment": {
+    "start_s": 5.0,
+    "end_s": 55.0,
+    "frame_start": 150,
+    "frame_end": 1650,
+    "frames_analyzed": 1500,
+    "tile_stride_frames": 60
+  },
+  "motion_stats": {
+    "bg_flow_mag_mean": 0.845,
+    "bg_flow_mag_p95": 4.793,
+    "bg_dy_min": -2.692,
+    "bg_dy_max": 3.583,
+    "wpn_flow_mag_mean": 1.232,
+    "wpn_flow_mag_p95": 6.156,
+    "center_luma_mean": 105.45,
+    "center_luma_max": 131.09
+  },
+  "scope_segments_s": [],
+  "high_motion_or_cut_times_s": [
+    21.767,
+    22.067,
+    22.533
+  ],
+  "audio_onsets": {
+    "count": 28,
+    "peak_times_s": [
+      6.5,
+      12.2,
+      13.12,
+      13.33,
+      13.41,
+      13.85,
+      13.95,
+      14.13,
+      14.7,
+      14.93,
+      15.58,
+      15.71,
+      16.87,
+      20.86,
+      21.26,
+      26.69,
+      26.78,
+      28.88,
+      31.14,
+      31.2,
+      31.29,
+      32.09,
+      34.0,
+      34.24,
+      36.93,
+      42.94,
+      46.6,
+      48.05
+    ],
+    "peak_intervals_s": [
+      5.7,
+      0.92,
+      0.21,
+      0.08,
+      0.44,
+      0.1,
+      0.18,
+      0.57,
+      0.23,
+      0.65,
+      0.13,
+      1.16,
+      3.99,
+      0.4,
+      5.43,
+      0.09,
+      2.1,
+      2.26,
+      0.06,
+      0.09,
+      0.8,
+      1.91,
+      0.24,
+      2.69,
+      6.01,
+      3.66,
+      1.45
+    ]
+  },
+  "artifacts": {
+    "contact_sheet": "REF-WPN-M4A1-01_sheet.png",
+    "curves_plot": "REF-WPN-M4A1-01_curves.png"
+  }
+}

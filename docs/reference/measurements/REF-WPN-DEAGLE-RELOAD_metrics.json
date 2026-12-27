@@ -1,0 +1,87 @@
+{
+  "ref_id": "REF-WPN-DEAGLE-RELOAD",
+  "video": {
+    "file": "ExHTtmICbtA.mp4",
+    "width": 640,
+    "height": 360,
+    "fps": 29.97,
+    "frame_count": 2889,
+    "duration_s": 96.396
+  },
+  "segment": {
+    "start_s": 20.5,
+    "end_s": 24.5,
+    "frame_start": 614,
+    "frame_end": 734,
+    "frames_analyzed": 120,
+    "tile_stride_frames": 5
+  },
+  "motion_stats": {
+    "bg_flow_mag_mean": 0.74,
+    "bg_flow_mag_p95": 2.028,
+    "bg_dy_min": -2.378,
+    "bg_dy_max": 2.31,
+    "wpn_flow_mag_mean": 0.917,
+    "wpn_flow_mag_p95": 2.822,
+    "center_luma_mean": 82.03,
+    "center_luma_max": 114.45
+  },
+  "scope_segments_s": [],
+  "high_motion_or_cut_times_s": [],
+  "audio_onsets": {
+    "count": 23,
+    "peak_times_s": [
+      20.62,
+      20.75,
+      20.89,
+      21.02,
+      21.16,
+      21.3,
+      21.57,
+      21.7,
+      21.84,
+      21.98,
+      22.11,
+      22.25,
+      22.39,
+      22.67,
+      22.8,
+      23.07,
+      23.34,
+      23.48,
+      23.62,
+      23.89,
+      24.02,
+      24.3,
+      24.43
+    ],
+    "peak_intervals_s": [
+      0.13,
+      0.14,
+      0.13,
+      0.14,
+      0.14,
+      0.27,
+      0.13,
+      0.14,
+      0.14,
+      0.13,
+      0.14,
+      0.14,
+      0.28,
+      0.13,
+      0.27,
+      0.27,
+      0.14,
+      0.14,
+      0.27,
+      0.13,
+      0.28,
+      0.13
+    ]
+  },
+  "artifacts": {
+    "contact_sheet": "REF-WPN-DEAGLE-RELOAD_sheet.png",
+    "curves_plot": "REF-WPN-DEAGLE-RELOAD_curves.png"
+  }
+}

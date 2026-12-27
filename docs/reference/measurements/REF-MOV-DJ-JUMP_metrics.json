@@ -1,0 +1,55 @@
+{
+  "ref_id": "REF-MOV-DJ-JUMP",
+  "video": {
+    "file": "qWKOgiv87To.mp4",
+    "width": 480,
+    "height": 360,
+    "fps": 29.97,
+    "frame_count": 2160,
+    "duration_s": 72.072
+  },
+  "segment": {
+    "start_s": 26.2,
+    "end_s": 29.8,
+    "frame_start": 785,
+    "frame_end": 893,
+    "frames_analyzed": 108,
+    "tile_stride_frames": 5
+  },
+  "motion_stats": {
+    "bg_flow_mag_mean": 0.388,
+    "bg_flow_mag_p95": 1.234,
+    "bg_dy_min": -1.72,
+    "bg_dy_max": 2.04,
+    "wpn_flow_mag_mean": 0.387,
+    "wpn_flow_mag_p95": 1.233,
+    "center_luma_mean": 44.49,
+    "center_luma_max": 62.73
+  },
+  "scope_segments_s": [],
+  "high_motion_or_cut_times_s": [],
+  "audio_onsets": {
+    "count": 7,
+    "peak_times_s": [
+      26.51,
+      27.3,
+      28.59,
+      28.76,
+      28.93,
+      29.51,
+      29.64
+    ],
+    "peak_intervals_s": [
+      0.79,
+      1.29,
+      0.17,
+      0.17,
+      0.58,
+      0.13
+    ]
+  },
+  "artifacts": {
+    "contact_sheet": "REF-MOV-DJ-JUMP_sheet.png",
+    "curves_plot": "REF-MOV-DJ-JUMP_curves.png"
+  }
+}

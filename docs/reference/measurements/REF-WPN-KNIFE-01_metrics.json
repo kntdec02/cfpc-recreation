@@ -1,0 +1,52 @@
+{
+  "ref_id": "REF-WPN-KNIFE-01",
+  "video": {
+    "file": "aL_t8CLE_xU.mp4",
+    "width": 480,
+    "height": 360,
+    "fps": 30.0,
+    "frame_count": 723,
+    "duration_s": 24.1
+  },
+  "segment": {
+    "start_s": 0.0,
+    "end_s": 24.1,
+    "frame_start": 0,
+    "frame_end": 723,
+    "frames_analyzed": 723,
+    "tile_stride_frames": 29
+  },
+  "motion_stats": {
+    "bg_flow_mag_mean": 2.698,
+    "bg_flow_mag_p95": 9.161,
+    "bg_dy_min": -5.18,
+    "bg_dy_max": 5.841,
+    "wpn_flow_mag_mean": 2.172,
+    "wpn_flow_mag_p95": 7.957,
+    "center_luma_mean": 70.63,
+    "center_luma_max": 90.94
+  },
+  "scope_segments_s": [],
+  "high_motion_or_cut_times_s": [
+    5.567,
+    6.9,
+    6.933,
+    11.2,
+    11.233,
+    14.233,
+    16.533,
+    16.567,
+    16.8,
+    22.5,
+    22.533
+  ],
+  "audio_onsets": {
+    "count": 0,
+    "peak_times_s": [],
+    "peak_intervals_s": []
+  },
+  "artifacts": {
+    "contact_sheet": "REF-WPN-KNIFE-01_sheet.png",
+    "curves_plot": "REF-WPN-KNIFE-01_curves.png"
+  }
+}

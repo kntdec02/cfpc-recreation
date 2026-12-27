@@ -1,0 +1,46 @@
+{
+  "ref_id": "REF-WPN-AK47-RELOAD",
+  "video": {
+    "file": "LHtxxFQ6xVc.mp4",
+    "width": 640,
+    "height": 360,
+    "fps": 29.97,
+    "frame_count": 447,
+    "duration_s": 14.915
+  },
+  "segment": {
+    "start_s": 12.0,
+    "end_s": 14.9,
+    "frame_start": 360,
+    "frame_end": 447,
+    "frames_analyzed": 87,
+    "tile_stride_frames": 4
+  },
+  "motion_stats": {
+    "bg_flow_mag_mean": 0.713,
+    "bg_flow_mag_p95": 2.14,
+    "bg_dy_min": -1.65,
+    "bg_dy_max": 1.473,
+    "wpn_flow_mag_mean": 0.779,
+    "wpn_flow_mag_p95": 2.854,
+    "center_luma_mean": 100.5,
+    "center_luma_max": 113.91
+  },
+  "scope_segments_s": [
+    [
+      12.012,
+      14.882,
+      2.87
+    ]
+  ],
+  "high_motion_or_cut_times_s": [],
+  "audio_onsets": {
+    "count": 0,
+    "peak_times_s": [],
+    "peak_intervals_s": []
+  },
+  "artifacts": {
+    "contact_sheet": "REF-WPN-AK47-RELOAD_sheet.png",
+    "curves_plot": "REF-WPN-AK47-RELOAD_curves.png"
+  }
+}

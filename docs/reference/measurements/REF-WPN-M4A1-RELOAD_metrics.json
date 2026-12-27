@@ -1,0 +1,49 @@
+{
+  "ref_id": "REF-WPN-M4A1-RELOAD",
+  "video": {
+    "file": "KomsNOHnBdQ.mp4",
+    "width": 400,
+    "height": 300,
+    "fps": 30.0,
+    "frame_count": 2230,
+    "duration_s": 74.333
+  },
+  "segment": {
+    "start_s": 14.8,
+    "end_s": 19.0,
+    "frame_start": 444,
+    "frame_end": 570,
+    "frames_analyzed": 126,
+    "tile_stride_frames": 6
+  },
+  "motion_stats": {
+    "bg_flow_mag_mean": 2.444,
+    "bg_flow_mag_p95": 8.515,
+    "bg_dy_min": -1.218,
+    "bg_dy_max": 3.1,
+    "wpn_flow_mag_mean": 2.891,
+    "wpn_flow_mag_p95": 9.344,
+    "center_luma_mean": 107.61,
+    "center_luma_max": 129.37
+  },
+  "scope_segments_s": [],
+  "high_motion_or_cut_times_s": [],
+  "audio_onsets": {
+    "count": 4,
+    "peak_times_s": [
+      14.93,
+      15.58,
+      15.71,
+      16.87
+    ],
+    "peak_intervals_s": [
+      0.65,
+      0.13,
+      1.16
+    ]
+  },
+  "artifacts": {
+    "contact_sheet": "REF-WPN-M4A1-RELOAD_sheet.png",
+    "curves_plot": "REF-WPN-M4A1-RELOAD_curves.png"
+  }
+}
