@@ -16,8 +16,8 @@ extends Node3D
 ## frame two-bone IK reaches the right hand to the weapon's grip and the
 ## left to its fore-end, so the hands follow every pose above.
 
-const SPRINT_FOV := 6.0
-const SLIDE_FOV := 9.0
+const SPRINT_FOV := 0.0
+const SLIDE_FOV := 0.0
 ## Where the camera sits relative to the rig's head bone (the eyes are above
 ## the head joint).
 const EYE_FROM_HEAD := Vector3(0.0, 0.12, 0.0)
@@ -39,7 +39,8 @@ const WEAPON_SCALE := 1.75
 const VIEW_DEPTH := 0.85
 ## Melee bash and grenade throw motions (seconds).
 ## Seconds to scope fully in or out.
-const SCOPE_TIME := 0.14
+const SCOPE_TIME := 0.12
+const SNIPER_SCOPE_TIME := 0.02
 const MELEE_TIME := 0.36
 const THROW_TIME := 0.45
 
@@ -238,7 +239,7 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 	# overshoot and blow up: step them at most 0.1 s at a time.
 	delta = minf(delta, 0.1)
 	var shake: float = 0.3 if Settings.get_value("accessibility", "reduce_screen_shake") else 1.0
-	_eye_height = lerpf(_eye_height, eye_height, minf(1.0, delta * 14.0))
+	_eye_height = lerpf(_eye_height, eye_height, minf(1.0, delta * 22.0))
 	# Landing: a dip proportional to the fall speed.
 	var airborne := s.move_state == PlayerSimState.Move.AIR
 	if _was_airborne and not airborne and _last_vy < -3.0:
@@ -255,9 +256,9 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 	var bob_target := clampf(speed / 6.0, 0.0, 1.4) if grounded else 0.0
 	_bob_amount = lerpf(_bob_amount, bob_target, minf(1.0, delta * 8.0))
 	_bob_phase += delta * (6.0 + speed * 0.9)
-	var bob := Vector2(sin(_bob_phase) * 0.012, -absf(cos(_bob_phase)) * 0.014) * _bob_amount
-	camera.rotation = Vector3(pitch + _cam_dip, yaw, sin(_bob_phase) * 0.004 * _bob_amount * shake)
-	camera.position.y = bob.y * 0.5 * shake
+	var bob := Vector2(sin(_bob_phase) * 0.006, -absf(cos(_bob_phase)) * 0.007) * _bob_amount
+	camera.rotation = Vector3(pitch + _cam_dip, yaw, 0.0)
+	camera.position.y = bob.y * 0.35 * shake
 
 	# FOV kicks
 	var fov_target := 0.0
@@ -266,7 +267,8 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 	elif s.sprinting:
 		fov_target = SPRINT_FOV
 	_fov_extra = lerpf(_fov_extra, fov_target * (0.5 + 0.5 * shake), minf(1.0, delta * 6.0))
-	scope_amount = move_toward(scope_amount, 1.0 if _scope_target and s.alive else 0.0, delta / SCOPE_TIME)
+	var scope_dur := SNIPER_SCOPE_TIME if _scope_overlay else SCOPE_TIME
+	scope_amount = move_toward(scope_amount, 1.0 if _scope_target and s.alive else 0.0, delta / scope_dur)
 	var zoom := lerpf(1.0, _scope_zoom, scope_amount)
 	camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(_base_fov + _fov_extra) * 0.5) / zoom))
 
@@ -301,16 +303,40 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 				_show_weapon(weapon.id)
 		else:
 			_show_weapon(weapon.id)
-	var dip_pose := maxf(_pose.z, switch_dip)
+	# Multi-stage procedural reload pose matching classic CrossFire PC silhouettes:
+	# tilt out (0-0.22) -> mag drop/insert (0.22-0.55) -> bolt rack (0.55-0.82) -> ready (0.82-1.0).
+	var reload_pos := Vector3.ZERO
+	var reload_rot := Vector3.ZERO
+	if reloading and weapon.reload_ticks > 0:
+		var ru := clampf(1.0 - float(s.reload[s.weapon_slot]) / float(weapon.reload_ticks), 0.0, 1.0)
+		if ru < 0.22:
+			var k := ru / 0.22
+			reload_pos = Vector3(-0.02, -0.05, 0.02) * k
+			reload_rot = Vector3(0.18, 0.24, 0.36) * k
+		elif ru < 0.55:
+			var k := sin(PI * (ru - 0.22) / 0.33)
+			reload_pos = Vector3(-0.02, -0.05 - 0.07 * k, 0.02 + 0.02 * k)
+			reload_rot = Vector3(0.18 - 0.22 * k, 0.24, 0.36 + 0.16 * k)
+		elif ru < 0.82:
+			var k := sin(PI * (ru - 0.55) / 0.27)
+			reload_pos = Vector3(-0.05 * k, 0.04 * k - 0.03 * (1.0 - k), 0.03)
+			reload_rot = Vector3(0.42 * k, 0.12, 0.32 * (1.0 - k * 0.4))
+		else:
+			var k := 1.0 - (ru - 0.82) / 0.18
+			reload_pos = Vector3(0.0, -0.03, 0.02) * k
+			reload_rot = Vector3(0.06, 0.08, 0.12) * k
+
+	var dip_pose := switch_dip
 	var hip := WeaponModels.hip_offset(_current_id) * VIEW_DEPTH
 	var pos := hip
-	pos += Vector3(-_sway.x * 0.03, _sway.y * 0.03, 0.0)
+	pos += Vector3(-_sway.x * 0.022, _sway.y * 0.022, 0.0)
 	pos += Vector3(bob.x, bob.y, 0.0)
 	pos += Vector3(-0.04, -0.06, 0.02) * _pose.x
-	pos += Vector3(-0.02, 0.01, 0.0) * _pose.y
+	pos += Vector3(-0.01, 0.005, 0.0) * _pose.y
 	pos += Vector3(0.0, -0.11, 0.04) * dip_pose
-	pos += Vector3(0.0, -_land_dip * 0.4, 0.0)
-	pos.z += _recoil * 0.05
+	pos += reload_pos
+	pos += Vector3(0.0, -_land_dip * 0.35, 0.0)
+	pos.z += _recoil * 0.045
 	# Scoped: the weapon comes up to the centre, steadier.
 	pos = pos.lerp(Vector3(0.0, hip.y + 0.02, hip.z + 0.05), scope_amount * 0.85)
 	_melee_t = maxf(_melee_t - delta, 0.0)
@@ -326,9 +352,9 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 	pos += Vector3(-0.11, 0.05, -0.22) * bash + Vector3(0.04, -0.22, 0.06) * dip
 	_viewmodel.position = pos
 	_viewmodel.rotation = Vector3(
-		_recoil * 0.12 - _pose.x * 0.24 - dip_pose * 0.34 + _sway.y * 0.15 - dip * 0.6 - bash * 0.22,
-		_sway.x * 0.2 + _pose.x * 0.45 + bash * 0.7,
-		_recoil_roll + _pose.y * 0.25 + dip_pose * 0.32 + _pose.x * 0.10 - _sway.x * 0.1 - bash * 0.35)
+		_recoil * 0.12 - _pose.x * 0.24 - dip_pose * 0.34 + reload_rot.x + _sway.y * 0.12 - dip * 0.6 - bash * 0.22,
+		_sway.x * 0.16 + _pose.x * 0.45 + reload_rot.y + bash * 0.7,
+		_recoil_roll + _pose.y * 0.08 + dip_pose * 0.32 + reload_rot.z + _pose.x * 0.10 - _sway.x * 0.08 - bash * 0.35)
 	# Melee punch: the view jolts down and in a touch, the FOV pinches.
 	var p := _punch * _punch * shake
 	camera.rotation.x -= 0.035 * p

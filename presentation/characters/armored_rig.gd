@@ -854,11 +854,13 @@ func _hold_weapon() -> void:
 	_pose_arms(_weapon_local, handle, _weapon_local * _support_at)
 
 
-## Fire: procedural weapon & upper-body recoil kick.
+## Fire: procedural weapon & upper-body recoil kick plus one-shot anim.
 func on_fire() -> void:
 	var heavy: bool = _weapon_id in [&"arc_launcher", &"rail_sniper", &"scatter_gun"]
 	var impulse := 18.0 if heavy else 11.0
 	_recoil_vel = minf(_recoil_vel + impulse, 26.0)
+	if _tree != null:
+		_tree.set("parameters/shoot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func muzzle_position() -> Vector3:

@@ -16,7 +16,7 @@ const MAX_VOICES := 32
 const CAPS := {"Weapons": 8, "Footsteps": 6, "World": 8, "UI": 4}
 const MAX_RAYS_PER_FRAME := 16
 const OCCLUSION_INTERVAL := 0.1
-const STRIDE := {"walk": 1.9, "sprint": 2.6}
+const STRIDE := {"walk": 1.65, "sprint": 2.4}
 const BELOW_METRES := 2.5  ## sounds this far under the listener get the Below bus
 ## Take-offs faster than any jump (6 m/s) come from a jump pad.
 const PAD_LAUNCH_SPEED := 8.0
@@ -102,11 +102,12 @@ func cue(sound: String, caption_key: String) -> void:
 ## `ally` (teammate) steps duller, so enemy steps stand out.
 func update_player(id: int, s: PlayerSimState, local: bool, ally: bool = false) -> void:
 	var st: Dictionary = _steps.get(id, {})
-	if st.is_empty() or not s.alive:
-		_steps[id] = {"pos": s.position, "dist": 0.0, "airborne": false, "sliding": false}
+	if st.is_empty() or not s.alive or st.get("disc", -1) != s.discontinuity_gen:
+		_steps[id] = {"pos": s.position, "dist": 0.0, "airborne": false, "sliding": false, "disc": s.discontinuity_gen}
 		return
 	var airborne := s.move_state == PlayerSimState.Move.AIR
 	var sliding := s.move_state == PlayerSimState.Move.SLIDE
+	var mantling := s.move_state == PlayerSimState.Move.MANTLE
 	var vol := -8.0 if local else (-3.0 if ally else 0.0)
 	var priority := 1 if local else (2 if ally else 3)
 	if airborne and not st.airborne and s.velocity.y > PAD_LAUNCH_SPEED:
@@ -119,8 +120,10 @@ func update_player(id: int, s: PlayerSimState, local: bool, ally: bool = false) 
 		st.dist = 0.0
 	if sliding and not st.sliding:
 		play_at("slide", s.position, "Footsteps", priority, vol - 2.0)
-	# Crouch-walking is silent (sneaking past someone is the point of it).
-	if not airborne and not sliding and s.stance == PlayerSimState.Stance.STAND:
+	# Crouch-walking and quiet-walking (slow speed <= 3.5 m/s) are silent, as in classic CrossFire PC.
+	var hspeed := Vector2(s.velocity.x, s.velocity.z).length()
+	var silent_walk := hspeed > 0.05 and hspeed <= 3.5
+	if not airborne and not sliding and not mantling and s.stance == PlayerSimState.Stance.STAND and not silent_walk:
 		var moved := Vector2(s.position.x - st.pos.x, s.position.z - st.pos.z).length()
 		st.dist += moved
 		var stride: float = STRIDE.sprint if s.sprinting else STRIDE.walk
@@ -130,6 +133,7 @@ func update_player(id: int, s: PlayerSimState, local: bool, ally: bool = false) 
 	st.pos = s.position
 	st.airborne = airborne
 	st.sliding = sliding
+	st.disc = s.discontinuity_gen
 	_steps[id] = st
 
 

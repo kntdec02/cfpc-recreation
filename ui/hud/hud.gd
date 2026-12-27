@@ -49,6 +49,8 @@ var _fps: int = 0
 var _rtt_ms: int = -1  ## -1: no latency to show (offline, hosting)
 var _scope: float = 0.0  ## 0 = hip, 1 = fully scoped
 var _scope_overlay: bool = false
+var _weapon_is_sniper: bool = false
+var _dynamic_spread_deg: float = 0.0
 var _score: int = 0
 var _respawn_ticks: int = 0
 var _objective: String = ""
@@ -230,6 +232,8 @@ func update_state(s: PlayerSimState, weapon: WeaponData, score: int, ticks_to_re
 	_reserve = -1 if weapon.infinite_reserve else s.reserve[w]
 	_grenades = s.grenades
 	_reload = 1.0 - float(s.reload[w]) / weapon.reload_ticks if s.reload[w] > 0 else 0.0
+	_weapon_is_sniper = weapon.scope_overlay
+	_dynamic_spread_deg = WeaponSim.effective_spread_degrees(s, weapon, _scope > 0.5)
 	_score = score
 	_respawn_ticks = ticks_to_respawn
 
@@ -369,16 +373,17 @@ func _draw_stats() -> void:
 
 func _draw_crosshair(c: Vector2) -> void:
 	var s := _scale
-	# Scoped: the lines close in (the spread is tighter); the scope overlay
-	# has its own reticle.
+	# Scoped: the lines close in (the spread is tighter); classic CF snipers
+	# hide the hip crosshair entirely when unscoped (CF-SNP-001).
 	var tight := 1.0 - 0.6 * _scope
-	var gap := (7.0 + 12.0 * _bloom) * s * tight
+	var spread_px := _dynamic_spread_deg * 5.0
+	var gap := (6.0 + spread_px + 8.0 * _bloom) * s * tight
 	var l := 9.0 * s
-	if not _scope_overlay:
+	if not _scope_overlay and not _weapon_is_sniper:
 		for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			draw_line(c + d * gap, c + d * (gap + l), Color(0, 0, 0, 0.45), 4.0 * s)
 			draw_line(c + d * gap, c + d * (gap + l), Color(1, 1, 1, 0.92), 2.0 * s)
-		draw_circle(c, 1.6 * s, Color(1, 1, 1, 0.9))
+		draw_circle(c, 1.4 * s, Color(1, 1, 1, 0.9))
 	if _reload > 0.0:
 		draw_arc(c, 26 * s, -PI * 0.5, -PI * 0.5 + TAU, 40, Color(1, 1, 1, 0.15), 3.0 * s)
 		draw_arc(c, 26 * s, -PI * 0.5, -PI * 0.5 + TAU * _reload, 40, UiStyle.ACCENT, 3.0 * s)
@@ -410,17 +415,17 @@ func _draw_scope(c: Vector2) -> void:
 	# Lens edge: a soft dark rim.
 	for i in 4:
 		draw_arc(c, r - i * 5.0 * s, 0.0, TAU, 96, Color(0, 0, 0, 0.35 - i * 0.08), 6.0 * s)
-	var line := Color(0, 0, 0, 0.85)
-	var gap := 18.0 * s
+	var line := Color(0, 0, 0, 0.92)
+	var gap := 0.0
 	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		draw_line(c + d * gap, c + d * r, line, 1.5 * s)
 		# Thick posts on the outer part of each line.
-		draw_line(c + d * r * 0.55, c + d * r, line, 6.0 * s)
+		draw_line(c + d * r * 0.58, c + d * r, line, 6.0 * s)
 		for k in range(1, 5):
-			var at := c + d * (gap + k * r * 0.08)
+			var at := c + d * (k * r * 0.11)
 			var side := Vector2(d.y, d.x) * (6.0 if k % 2 == 0 else 3.5) * s
-			draw_line(at - side, at + side, line, 1.5 * s)
-	draw_circle(c, 2.2 * s, Color(UiStyle.DANGER, 0.95))
+			draw_line(at - side, at + side, line, 1.4 * s)
+	draw_circle(c, 1.6 * s, Color(UiStyle.DANGER, 0.85))
 
 
 func _draw_indicators(c: Vector2) -> void:
