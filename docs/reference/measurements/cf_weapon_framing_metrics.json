@@ -1,0 +1,72 @@
+{
+  "M4A1_idle": {
+    "source": "KomsNOHnBdQ.mp4",
+    "timestamp_s": 7.0,
+    "native_res": [
+      400,
+      300
+    ],
+    "weapon_roi_norm": [
+      0.48,
+      0.55,
+      1.0,
+      1.0
+    ]
+  },
+  "AK47_idle": {
+    "source": "LHtxxFQ6xVc.mp4",
+    "timestamp_s": 3.6,
+    "native_res": [
+      640,
+      360
+    ],
+    "weapon_roi_norm": [
+      0.48,
+      0.52,
+      1.0,
+      1.0
+    ]
+  },
+  "DEAGLE_idle": {
+    "source": "ExHTtmICbtA.mp4",
+    "timestamp_s": 24.0,
+    "native_res": [
+      640,
+      360
+    ],
+    "weapon_roi_norm": [
+      0.48,
+      0.58,
+      1.0,
+      1.0
+    ]
+  },
+  "AWM_idle": {
+    "source": "VErDHqYFUfc.mp4",
+    "timestamp_s": 35.4,
+    "native_res": [
+      640,
+      360
+    ],
+    "weapon_roi_norm": [
+      0.48,
+      0.52,
+      1.0,
+      1.0
+    ]
+  },
+  "KNIFE_idle": {
+    "source": "VErDHqYFUfc.mp4",
+    "timestamp_s": 28.8,
+    "native_res": [
+      640,
+      360
+    ],
+    "weapon_roi_norm": [
+      0.05,
+      0.45,
+      0.98,
+      1.0
+    ]
+  }
+}
