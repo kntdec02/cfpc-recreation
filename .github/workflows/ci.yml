@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, tactical/offline]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -205,7 +205,7 @@ jobs:
           retention-days: 1
 
       - name: Upload builds
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.ref_name == 'tactical/offline'
         uses: actions/upload-artifact@v7
         with:
           name: ionfall-${{ github.run_number }}-android

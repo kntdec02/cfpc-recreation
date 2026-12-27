@@ -46,6 +46,7 @@ func _fire_ticks(ticks: int, held: int = Held.FIRE, press: Array = []) -> Array[
 		if _aim != Vector2.INF:
 			input.yaw = _aim.x - shooter.state.recoil.x
 			input.pitch = _aim.y - shooter.state.recoil.y
+			shooter.state.spread_bloom = 0.0  # deterministic aim tests; bloom covered in test_tactical_crossfire
 		world.step({1: input.cmd(world.tick, Vector2.ZERO, held, press if i == 0 else [])})
 		events.append_array(world.drain_events())
 	return events
@@ -123,6 +124,11 @@ func test_firing_cancels_spawn_protection() -> void:
 
 
 func test_cannot_fire_while_sprinting() -> void:
+	# Exercise legacy arena sprint-lock explicitly (tactical/offline disables it in data/movement_config.tres).
+	var arena_cfg: MovementConfig = shooter.config.duplicate()
+	arena_cfg.allow_sprint = true
+	arena_cfg.sprint_blocks_fire = true
+	shooter.config = arena_cfg
 	_aim_at(1.2)
 	var events := _fire_ticks(30, Held.FIRE | Held.SPRINT)
 	assert_true(_of_type(events, "fire").is_empty() or not shooter.state.sprinting,

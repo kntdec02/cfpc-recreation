@@ -38,6 +38,7 @@ func _widest_spread(p: SimPlayer, held: int, shots: int) -> float:
 		p.state.cooldown[w] = 0
 		p.state.mag[w] = 10
 		p.state.recoil = Vector2.ZERO  # spread only: test_recoil covers the kick
+		p.state.spread_bloom = 0.0  # base spread only: test_tactical_crossfire covers bloom
 		for shot in WeaponSim.step(p, c, 1 << Action.FIRE, 99):
 			widest = maxf(widest, rad_to_deg(aim.angle_to(shot.direction)))
 	return widest
