@@ -6,7 +6,7 @@ extends RefCounted
 
 const DEFAULT := "station"
 ## Maps offered in the menu, in order.
-const PLAYABLE := ["station", "spire", "foundry"]
+const PLAYABLE := ["station", "spire", "foundry", "depot", "junction"]
 const LIST := {
 	"station": {
 		"name": "MAP_STATION",
@@ -31,6 +31,20 @@ const LIST := {
 		"gameplay": "res://maps/foundry/gameplay.tscn",
 		"presentation": "res://maps/foundry/presentation.tscn",
 		"exposure": 1.3,  ## MapDetail: tonemap exposure
+	},
+	"depot": {
+		"name": "Frozen Depot",
+		"blurb": "Compact snowy warehouse yard (Elimination)",
+		"thumb": "res://ui/maps/spire.png",
+		"gameplay": "res://maps/depot/gameplay.tscn",
+		"presentation": "res://maps/depot/presentation.tscn",
+	},
+	"junction": {
+		"name": "Cross Junction",
+		"blurb": "Concrete cross-yard & sniper alleys (Elimination)",
+		"thumb": "res://ui/maps/foundry.png",
+		"gameplay": "res://maps/junction/gameplay.tscn",
+		"presentation": "res://maps/junction/presentation.tscn",
 	},
 	"test_arena": {
 		"name": "MAP_TEST_ARENA",
