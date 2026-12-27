@@ -64,7 +64,10 @@ var _flash_time: float = 0.0
 var _last_yaw: float = 0.0
 var _last_pitch: float = 0.0
 var _sway := Vector2.ZERO
-var _bob_phase: float = 0.0
+## Classic tactical framing: subtle inward barrel cant pointing toward crosshair.
+const IDLE_YAW_CANT := 0.055
+const IDLE_PITCH_CANT := 0.02
+var _idle_phase: float = 0.0
 var _bob_amount: float = 0.0
 var _land_dip: float = 0.0
 var _was_airborne: bool = false
@@ -103,30 +106,37 @@ func _ready() -> void:
 	flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	flash_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	flash_mat.albedo_texture = _flash_texture()
-	flash_mat.albedo_color = Color(0.6, 0.95, 1.0)
+	flash_mat.albedo_color = Color(1.0, 0.80, 0.38)
 	_flash.material_override = flash_mat
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flash.visible = false
-	_flash_light.light_color = Color(0.45, 0.9, 1.0)
+	_flash_light.light_color = Color(1.0, 0.72, 0.32)
 	_flash_light.omni_range = 4.0
 	_flash_light.light_energy = 0.0
 	_flash_light.shadow_enabled = false
 	add_child(_flash_light)
 
 
-## Soft round spark for the muzzle flash.
+## Warm ballistic 4-point star muzzle flash (classic tactical shooter look).
 static func _flash_texture() -> Texture2D:
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
-	g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(0.7, 0.95, 1.0, 0.8), Color(0.3, 0.8, 1.0, 0.0)])
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = Vector2(0.5, 0.5)
-	t.fill_to = Vector2(0.5, 0.0)
-	t.width = 64
-	t.height = 64
-	return t
+	var sz := 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half := (sz - 1) * 0.5
+	for y in sz:
+		for x in sz:
+			var dx := (x - half) / half
+			var dy := (y - half) / half
+			var r := sqrt(dx * dx + dy * dy)
+			var core := exp(-r * r * 14.0)
+			# 4-point cross spikes + subtle diagonal rays
+			var spike_hv := exp(-absf(dx) * 11.0) * exp(-absf(dy) * 2.1) + exp(-absf(dy) * 11.0) * exp(-absf(dx) * 2.1)
+			var u := (dx + dy) * 0.7071
+			var v := (dx - dy) * 0.7071
+			var spike_d := (exp(-absf(u) * 14.0) * exp(-absf(v) * 3.2) + exp(-absf(v) * 14.0) * exp(-absf(u) * 3.2)) * 0.55
+			var a := clampf(core + (spike_hv + spike_d) * 0.65, 0.0, 1.0)
+			var col := Color(1.0, lerpf(0.55, 0.98, clampf(core * 1.3, 0.0, 1.0)), lerpf(0.18, 0.85, core), a)
+			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
 
 
 ## First-person arms of `style` (CharacterRig.STYLES) in `color`; rigs that
@@ -256,6 +266,8 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 	var bob_target := clampf(speed / 6.0, 0.0, 1.4) if grounded else 0.0
 	_bob_amount = lerpf(_bob_amount, bob_target, minf(1.0, delta * 8.0))
 	_bob_phase += delta * (6.0 + speed * 0.9)
+	_idle_phase += delta * 1.85
+	var breathe := Vector2(sin(_idle_phase * 0.5) * 0.0018, sin(_idle_phase) * 0.0022) * (1.0 - minf(_bob_amount, 1.0))
 	var bob := Vector2(sin(_bob_phase) * 0.006, -absf(cos(_bob_phase)) * 0.007) * _bob_amount
 	camera.rotation = Vector3(pitch + _cam_dip, yaw, 0.0)
 	camera.position.y = bob.y * 0.35 * shake
@@ -279,10 +291,10 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 	_sway = _sway.lerp((look_delta / maxf(delta, 0.001)) * 0.012, minf(1.0, delta * 9.0))
 	_sway = _sway.limit_length(0.6)
 
-	# Recoil spring (critically damped-ish).
-	_recoil_vel += (-_recoil * 180.0 - _recoil_vel * 22.0) * delta
+	# Recoil spring: crisp snap back and settle (classic tactical rifle punch).
+	_recoil_vel += (-_recoil * 240.0 - _recoil_vel * 24.0) * delta
 	_recoil += _recoil_vel * delta
-	_recoil_roll = move_toward(_recoil_roll, 0.0, delta * 0.4)
+	_recoil_roll = move_toward(_recoil_roll, 0.0, delta * 0.5)
 
 	# Poses: sprint, crouch/slide, reload.
 	var reloading := weapon != null and s.reload[s.weapon_slot] > 0
@@ -291,16 +303,22 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 			0.7 if reloading else 0.0)
 	_pose = _pose.lerp(pose_target, minf(1.0, delta * 10.0))
 
-	# Two-phase weapon switch: lower the previous weapon first, swap at the
-	# bottom of the dip, then raise the new weapon smoothly into place.
+	# Two-phase weapon switch: fast drop-out (38%), swap, crisp raise with subtle overshoot.
 	var switch_dip := 0.0
+	var switch_roll := 0.0
 	if weapon != null:
 		if s.switch_ticks > 0 and _current_id != &"":
 			var raise := float(maxi(weapon.raise_ticks, 1))
 			var u := clampf(float(s.switch_ticks) / raise, 0.0, 1.0)
-			switch_dip = sin(PI * (1.0 - u))
-			if u <= 0.55:
+			if u > 0.62:
+				var k := (1.0 - u) / 0.38
+				switch_dip = k * k
+			else:
 				_show_weapon(weapon.id)
+				var k := clampf(u / 0.62, 0.0, 1.0)
+				# Slight crisp overshoot on draw settle
+				switch_dip = k * k * (2.2 - 1.2 * k)
+			switch_roll = switch_dip * 0.24
 		else:
 			_show_weapon(weapon.id)
 	# Multi-stage procedural reload pose matching classic CrossFire PC silhouettes:
@@ -330,7 +348,7 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 	var hip := WeaponModels.hip_offset(_current_id) * VIEW_DEPTH
 	var pos := hip
 	pos += Vector3(-_sway.x * 0.022, _sway.y * 0.022, 0.0)
-	pos += Vector3(bob.x, bob.y, 0.0)
+	pos += Vector3(bob.x + breathe.x, bob.y + breathe.y, 0.0)
 	pos += Vector3(-0.04, -0.06, 0.02) * _pose.x
 	pos += Vector3(-0.01, 0.005, 0.0) * _pose.y
 	pos += Vector3(0.0, -0.11, 0.04) * dip_pose
@@ -352,9 +370,9 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 	pos += Vector3(-0.11, 0.05, -0.22) * bash + Vector3(0.04, -0.22, 0.06) * dip
 	_viewmodel.position = pos
 	_viewmodel.rotation = Vector3(
-		_recoil * 0.12 - _pose.x * 0.24 - dip_pose * 0.34 + reload_rot.x + _sway.y * 0.12 - dip * 0.6 - bash * 0.22,
-		_sway.x * 0.16 + _pose.x * 0.45 + reload_rot.y + bash * 0.7,
-		_recoil_roll + _pose.y * 0.08 + dip_pose * 0.32 + reload_rot.z + _pose.x * 0.10 - _sway.x * 0.08 - bash * 0.35)
+		IDLE_PITCH_CANT * (1.0 - scope_amount) + _recoil * 0.14 - _pose.x * 0.24 - dip_pose * 0.36 + reload_rot.x + _sway.y * 0.12 - dip * 0.6 - bash * 0.22,
+		IDLE_YAW_CANT * (1.0 - scope_amount) + _sway.x * 0.16 + _pose.x * 0.45 + reload_rot.y + bash * 0.7,
+		_recoil_roll + _pose.y * 0.08 + dip_pose * 0.28 + switch_roll + reload_rot.z + _pose.x * 0.10 - _sway.x * 0.08 - bash * 0.35)
 	# Melee punch: the view jolts down and in a touch, the FOV pinches.
 	var p := _punch * _punch * shake
 	camera.rotation.x -= 0.035 * p

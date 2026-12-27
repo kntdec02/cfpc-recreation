@@ -140,6 +140,7 @@ var _switch_t: float = 0.0
 var _hold_offset := SHOULDER_TO_HANDLE
 var _hold_blade: float = BLADE
 var _hold_ready: bool = false
+var _reload_blend: float = 0.0
 ## The held weapon's transform in this rig's space, set by _hold_weapon.
 var _weapon_local := Transform3D()
 ## The aim blend's vertical bounds (0 on MeshyRig: procedural spine pitch
@@ -396,7 +397,7 @@ func _build_tree(library: AnimationLibrary, upper_bones: Array) -> void:
 	state.set_input_name(0, "ground")
 	state.set_input_name(1, "crouch")
 	state.set_input_name(2, "air")
-	state.xfade_time = 0.15
+	state.xfade_time = 0.10
 	bt.add_node("state", state)
 	bt.connect_node("state", 0, "loco_ts")
 	bt.connect_node("state", 1, "crouch")
@@ -741,7 +742,7 @@ func animate(state: PlayerSimState, delta: float, _height: float) -> void:
 	# Smooth 2D local velocity (x = right, y = forward) drives the 2D BlendSpaces
 	# directly so strafing left/right and diagonals step cleanly in any direction.
 	var want_move := Vector2.ZERO if sliding else Vector2(local.x, -local.z)
-	_move_blend = _move_blend.lerp(want_move, minf(dt * 12.0, 1.0))
+	_move_blend = _move_blend.lerp(want_move, minf(dt * 16.0, 1.0))
 	_tree.set("parameters/loco/blend_position", _move_blend)
 	var rate := clampf(speed / 5.2, 0.9, 1.25) if speed > 1.2 else 1.0
 	_tree.set("parameters/loco_ts/scale", rate)
@@ -753,6 +754,8 @@ func animate(state: PlayerSimState, delta: float, _height: float) -> void:
 	_sprint_blend = lerpf(_sprint_blend, 1.0 if (state.sprinting and state.move_state == PlayerSimState.Move.GROUND) else 0.0,
 			minf(dt * 10.0, 1.0))
 	_slide_blend = lerpf(_slide_blend, 1.0 if sliding else 0.0, minf(dt * 14.0, 1.0))
+	var reloading := state.weapon_slot >= 0 and state.weapon_slot < state.reload.size() and state.reload[state.weapon_slot] > 0
+	_reload_blend = lerpf(_reload_blend, 1.0 if reloading else 0.0, minf(dt * 10.0, 1.0))
 	_model.rotation.y = PI
 	# Subtle tactical lean back into a slide, keeping the boots above the floor.
 	_model.rotation.x = -deg_to_rad(14.0) * _slide_blend
@@ -843,11 +846,11 @@ func _hold_weapon() -> void:
 	var sw := sin(PI * (_switch_t / SWITCH_SECONDS)) if _switch_t > 0.0 else 0.0
 	var sprint := _sprint_blend * clampf(1.0 - absf(_recoil) * 4.0, 0.0, 1.0)
 	var aim := Basis(Vector3.RIGHT, _look_pitch + _recoil * RECOIL_PITCH)
-	if sw > 0.001 or sprint > 0.001:
-		aim = aim * Basis.from_euler(Vector3(-0.42 * sw - 0.14 * sprint, 0.32 * sw + 0.34 * sprint, 0.18 * sw))
+	if sw > 0.001 or sprint > 0.001 or _reload_blend > 0.001:
+		aim = aim * Basis.from_euler(Vector3(-0.42 * sw - 0.14 * sprint - 0.36 * _reload_blend, 0.32 * sw + 0.34 * sprint + 0.24 * _reload_blend, 0.18 * sw + 0.38 * _reload_blend))
 	var held := aim.scaled_local(Vector3.ONE * _grip_scale())
 	var offset := _hold_offset + RECOIL_KICK * _recoil \
-			+ Vector3(-0.03, -0.10, 0.05) * sw + Vector3(-0.04, -0.05, 0.02) * sprint
+			+ Vector3(-0.03, -0.10, 0.05) * sw + Vector3(-0.04, -0.05, 0.02) * sprint + Vector3(-0.03, -0.09, 0.06) * _reload_blend
 	var handle: Vector3 = shoulder + Basis(Vector3.RIGHT, _look_pitch) * offset
 	handle -= aim * Vector3.FORWARD * _pull_back(handle, held * (_support_at - _grip_at), aim * Vector3.FORWARD, _max_pull_back())
 	_weapon_local = Transform3D(held, handle - held * _grip_at)

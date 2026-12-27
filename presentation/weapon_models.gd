@@ -20,14 +20,16 @@ const REFERENCE_GRIP := Vector3(0.0, -0.048, 0.023)
 ## handguard or pump, on a front grip, or by the gun hand for the pistol) are
 ## (fraction of the length from the muzzle end, height) in the source
 ## model's units.
+## Tuned against classic CrossFire PC framing grid (docs/reference/measurements/cf_weapon_framing_grid.png):
+## receiver tucked lower-right, barrel angled slightly inward toward screen center.
 const MODELS := {
-	&"pulse_rifle": [0.38, Vector3(0.2, -0.175, -0.495), Vector2(0.0, 0.09), Vector2(0.697, -0.18), Vector2(0.4, -0.11)],
-	&"mag_pistol": [0.14, Vector3(0.17, -0.16, -0.36), Vector2(0.0, 0.36), Vector2(0.85, -0.31), Vector2(0.8, -0.68)],
-	&"arc_launcher": [0.41, Vector3(0.21, -0.2, -0.46), Vector2(0.0, 0.17), Vector2(0.69, -0.19), Vector2(0.27, -0.22)],
-	&"burst_rifle": [0.39, Vector3(0.2, -0.2, -0.46), Vector2(0.0, 0.03), Vector2(0.625, -0.2), Vector2(0.38, -0.08)],
-	&"rail_sniper": [0.58, Vector3(0.19, -0.19, -0.48), Vector2(0.0, 0.04), Vector2(0.72, -0.17), Vector2(0.47, -0.13)],
-	&"scatter_gun": [0.41, Vector3(0.2, -0.19, -0.44), Vector2(0.0, 0.16), Vector2(0.71, -0.15), Vector2(0.28, -0.07)],
-	&"flux_smg": [0.3, Vector3(0.2, -0.2, -0.458), Vector2(0.0, 0.26), Vector2(0.665, -0.15), Vector2(0.3, 0.08)],
+	&"pulse_rifle": [0.40, Vector3(0.185, -0.165, -0.44), Vector2(0.0, 0.09), Vector2(0.697, -0.18), Vector2(0.4, -0.11)],
+	&"mag_pistol": [0.155, Vector3(0.16, -0.15, -0.32), Vector2(0.0, 0.36), Vector2(0.85, -0.31), Vector2(0.8, -0.68)],
+	&"arc_launcher": [0.42, Vector3(0.20, -0.185, -0.43), Vector2(0.0, 0.17), Vector2(0.69, -0.19), Vector2(0.27, -0.22)],
+	&"burst_rifle": [0.41, Vector3(0.19, -0.18, -0.42), Vector2(0.0, 0.03), Vector2(0.625, -0.2), Vector2(0.38, -0.08)],
+	&"rail_sniper": [0.60, Vector3(0.175, -0.175, -0.43), Vector2(0.0, 0.04), Vector2(0.72, -0.17), Vector2(0.47, -0.13)],
+	&"scatter_gun": [0.42, Vector3(0.19, -0.175, -0.41), Vector2(0.0, 0.16), Vector2(0.71, -0.15), Vector2(0.28, -0.07)],
+	&"flux_smg": [0.32, Vector3(0.185, -0.18, -0.415), Vector2(0.0, 0.26), Vector2(0.665, -0.15), Vector2(0.3, 0.08)],
 }
 const GRENADE := "frag_grenade"
 ## Past this distance (metres) a model shows its stand-in (far_path, built

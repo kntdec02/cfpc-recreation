@@ -69,8 +69,8 @@ func play_at(sound: String, position: Vector3, category: String, priority: int, 
 	v.stream = stream
 	v.global_position = position
 	v.volume_db = volume_db
-	v.pitch_scale = randf_range(0.96, 1.04)
-	_meta[v] = {"category": category, "priority": priority, "started": Time.get_ticks_msec(), "next_check": 0.0}
+	v.pitch_scale = randf_range(0.95, 1.05)
+	_meta[v] = {"category": category, "priority": priority, "started": Time.get_ticks_msec(), "next_check": Time.get_ticks_msec() / 1000.0 + OCCLUSION_INTERVAL}
 	v.bus = _occluded_bus(category, position)
 	v.play()
 
@@ -87,6 +87,7 @@ func play_ui(sound: String, volume_db: float = 0.0) -> void:
 			break
 	best.stream = stream
 	best.volume_db = volume_db
+	best.pitch_scale = randf_range(0.97, 1.03) if sound in ["hit_marker", "switch", "reload_shell"] else 1.0
 	best.play()
 
 

@@ -1201,7 +1201,7 @@ func _handle_event(e: Dictionary) -> void:
 		"fire":
 			var local: bool = e.shooter == me
 			var sound := "arc_launch" if e.weapon == &"arc_launcher" else String(e.weapon)
-			audio.play_at(sound, e.origin, "Weapons", 2 if local else 4, -4.0 if local else 0.0)
+			audio.play_at(sound, e.origin, "Weapons", 4 if local else 3, -3.0 if local else 0.0)
 			if not local and e.origin.distance_to(view.global_position) < 25.0:
 				hud.on_gunfire_from(e.origin)
 			var muzzle := Vector3.INF
@@ -1210,7 +1210,7 @@ func _handle_event(e: Dictionary) -> void:
 				shooter.on_fire()
 				muzzle = shooter.muzzle_position()
 				if muzzle != Vector3.INF and e.weapon not in [&"melee", &"frag_grenade"]:
-					effects.muzzle_flash(muzzle)
+					effects.muzzle_flash(muzzle, Color(1.0, 0.78, 0.35))
 			if local and e.weapon == &"melee":
 				view.melee()
 			elif local and e.weapon == &"frag_grenade":
@@ -1219,13 +1219,19 @@ func _handle_event(e: Dictionary) -> void:
 				var heavy: bool = e.weapon in [&"arc_launcher", &"rail_sniper", &"scatter_gun"]
 				view.kick(2.0 if heavy else 1.0)
 				hud.on_fired(2.0 if heavy else 1.0)
+				if e.weapon != &"arc_launcher" and not view.scope_overlay_visible():
+					var cb := view.camera.global_basis
+					effects.shell_eject(view.muzzle_position() + cb.z * 0.18 + cb.x * 0.05, cb.x, cb.y)
 				if e.get("predicted_hit", false):
 					hud.on_hit_marker(false, false)
 			if e.has("end"):
 				var from: Vector3 = view.muzzle_position() if local else (muzzle if muzzle != Vector3.INF else e.origin)
 				effects.tracer(from, e.end, e.weapon == &"rail_sniper")
 				if e.hit_world or e.hit_player:
-					effects.impact(e.end, e.hit_player)
+					var target_shielded := false
+					if e.hit_player and _visuals.has(e.get("target", -1)):
+						target_shielded = (_visuals[e.target] as PlayerVisual).shield > 0.0
+					effects.impact(e.end, e.hit_player, target_shielded)
 		"explosion":
 			effects.explosion(e.position, 4.0)
 			audio.play_at("explosion", e.position, "World", 3)

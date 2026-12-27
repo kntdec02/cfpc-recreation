@@ -24,13 +24,16 @@ var _seen: Dictionary = {}  ## event id -> local time first seen (ms)
 var _fading: Array = []  ## [node, age, lifetime, kind]
 var _uncapped: bool = false  ## during warm_up: every kind must be drawn
 var _rockets: Dictionary = {}  ## projectile id -> [node, prev_pos, cur_pos]
-var _tracer_mat := _glow(Color(0.45, 0.9, 1.0), 5.0)
-var _trail_mat := _glow(Color(0.35, 0.85, 1.0), 2.0, true)
+var _tracer_mat := _glow(Color(1.0, 0.88, 0.55), 4.5)
+var _trail_mat := _glow(Color(0.95, 0.88, 0.68), 1.8, true)
+var _rail_trail_mat := _glow(Color(0.92, 0.94, 0.96), 2.4, true)
 var _rocket_mat := _glow(Color(1.0, 0.6, 0.25), 6.0)
-var _explosion_mat := _glow(Color(1.0, 0.6, 0.28), 4.0, true)
-var _ring_mat := _glow(Color(1.0, 0.75, 0.45), 3.0, true)
+var _explosion_mat := _glow(Color(1.0, 0.58, 0.24), 4.2, true)
+var _ring_mat := _glow(Color(1.0, 0.74, 0.42), 2.8, true)
 var _flash_mat: StandardMaterial3D
 var _bolt_mesh := BoxMesh.new()
+var _shell_mesh := BoxMesh.new()
+var _shell_mat := StandardMaterial3D.new()
 var _ring_mesh := TorusMesh.new()
 var _sphere := SphereMesh.new()
 var _quad := QuadMesh.new()
@@ -49,6 +52,10 @@ var _pool: Dictionary = {}
 
 func _ready() -> void:
 	_bolt_mesh.size = Vector3(0.03, 0.03, 2.2)
+	_shell_mesh.size = Vector3(0.012, 0.012, 0.034)
+	_shell_mat.albedo_color = Color(0.86, 0.68, 0.26)
+	_shell_mat.metallic = 0.85
+	_shell_mat.roughness = 0.32
 	_beam_mesh.size = Vector3(1, 1, 1)
 	_ring_mesh.inner_radius = 0.9
 	_ring_mesh.outer_radius = 1.0
@@ -142,14 +149,14 @@ func tracer(from: Vector3, to: Vector3, rail: bool = false) -> void:
 	if not _crowded():
 		var beam := _mesh_node()
 		beam.mesh = _beam_mesh
-		beam.material_override = _trail_mat
+		beam.material_override = _rail_trail_mat if rail else _trail_mat
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		beam.global_position = (from + to) * 0.5
 		beam.look_at(to, up)
-		var width := 0.05 if rail else 0.012
+		var width := 0.035 if rail else 0.009
 		beam.scale = Vector3(width, width, length)
 		beam.set_meta("width", width)
-		_fading.append([beam, 0.0, 0.6 if rail else 0.12, "thin"])
+		_fading.append([beam, 0.0, 0.85 if rail else 0.09, "thin"])
 	var bolt := _mesh_node()
 	bolt.mesh = _bolt_mesh
 	bolt.material_override = _tracer_mat
@@ -158,23 +165,29 @@ func tracer(from: Vector3, to: Vector3, rail: bool = false) -> void:
 	bolt.look_at(to, up)
 	bolt.set_meta("from", from)
 	bolt.set_meta("to", to)
-	_fading.append([bolt, 0.0, maxf(length / 320.0, 0.02), "fly"])
+	_fading.append([bolt, 0.0, maxf(length / 420.0, 0.015), "fly"])
 
 
-## A third-person muzzle flash.
-func muzzle_flash(at: Vector3, color: Color = Color(0.7, 0.95, 1.0)) -> void:
+## A third-person warm ballistic muzzle flash.
+func muzzle_flash(at: Vector3, color: Color = Color(1.0, 0.78, 0.35)) -> void:
 	if _crowded():
 		return
-	_spark_flash(at, 0.35, color, 0.05)
+	_spark_flash(at, 0.38, color, 0.045)
 
 
-## Sparks and a flash; player hits are bigger and shield-coloured.
-func impact(at: Vector3, big: bool = false) -> void:
+## Concrete/metal sparks + puff on world hits; crisp crimson burst on flesh
+## hits (shielded hits keep distinct blue-white spark feedback).
+func impact(at: Vector3, big: bool = false, shielded: bool = false) -> void:
 	if _crowded():
 		return
-	var color := Color(0.45, 0.9, 1.0) if big else Color(1.0, 0.82, 0.5)
-	_spark_flash(at, 0.5 if big else 0.32, color, 0.09)
-	_burst(at, "sparks", color, 14 if big else 9, 0.35)
+	if big:
+		var color := Color(0.55, 0.9, 1.0) if shielded else Color(0.85, 0.16, 0.14)
+		_spark_flash(at, 0.42 if shielded else 0.30, color, 0.09)
+		_burst(at, "sparks", color, 12 if shielded else 10, 0.30)
+	else:
+		_spark_flash(at, 0.28, Color(1.0, 0.80, 0.42), 0.07)
+		_burst(at, "sparks", Color(1.0, 0.84, 0.48), 8, 0.26)
+		_burst(at, "trail", Color(0.72, 0.69, 0.64), 4, 0.38)
 
 
 func explosion(at: Vector3, radius: float) -> void:
@@ -206,28 +219,36 @@ func explosion(at: Vector3, radius: float) -> void:
 	_fading.append([light, 0.0, 0.35, "light"])
 
 
-## A player's body breaks up into glowing fragments that rise and fade.
+## Tactical defeat burst (subtle dust + impact sparks, keeping warm_up valid).
 func derez(feet: Vector3, color: Color) -> void:
 	if _crowded():
 		return
-	var at := feet + Vector3(0.0, 0.9, 0.0)
-	_spark_flash(at, 1.6, color, 0.2)
-	_burst(at, "derez", color, 28, 0.9, 0.85)
-	_ring(feet + Vector3(0.0, 0.05, 0.0), color, 1.4, 0.5)
+	var at := feet + Vector3(0.0, 0.8, 0.0)
+	_spark_flash(at, 0.65, Color(0.82, 0.22, 0.18).lerp(color, 0.2), 0.14)
+	_burst(at, "sparks", Color(0.85, 0.18, 0.15), 14, 0.45, 0.9)
+	_burst(feet + Vector3(0.0, 0.2, 0.0), "trail", Color(0.68, 0.65, 0.6), 8, 0.65, 0.8)
 
 
-## Another player materialises: a column of light, a ring and rising motes.
+## Lightweight brass shell casing ejected to the right (classic CF rifle/pistol feel).
+func shell_eject(at: Vector3, right: Vector3, up: Vector3) -> void:
+	if _crowded():
+		return
+	var s := _mesh_node()
+	s.mesh = _shell_mesh
+	s.material_override = _shell_mat
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	s.global_position = at
+	var vel := right * randf_range(1.6, 2.4) + up * randf_range(1.1, 1.8) + Vector3(randf_range(-0.3, 0.3), 0.0, randf_range(-0.3, 0.3))
+	s.set_meta("vel", vel)
+	s.set_meta("spin", Vector3(randf_range(10.0, 18.0), randf_range(6.0, 12.0), randf_range(8.0, 16.0)))
+	_fading.append([s, 0.0, 0.55, "shell"])
+
+
+## Subtle tactical spawn indicator (removed bright sci-fi vertical column beam).
 func spawn_in(feet: Vector3, color: Color) -> void:
 	if _crowded():
 		return
-	var col := _mesh_node()
-	col.mesh = _column
-	col.material_override = _soft_glow(color, 2.0)
-	col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	col.global_position = feet + Vector3(0.0, 1.2, 0.0)
-	_fading.append([col, 0.0, 0.5, "column"])
-	_ring(feet + Vector3(0.0, 0.05, 0.0), color, 1.2, 0.45)
-	_burst(feet, "rise", color, 16, 0.6, 0.6)
+	_ring(feet + Vector3(0.0, 0.05, 0.0), color, 0.85, 0.35)
 
 
 ## A pickup was taken: a small ring and sparks in the item's colour.
@@ -500,6 +521,14 @@ func _process(delta: float) -> void:
 				node.transparency = t
 			"light":
 				(node as OmniLight3D).light_energy = _explosion_energy() * (1.0 - t)
+			"shell":
+				var vel: Vector3 = node.get_meta("vel")
+				vel.y -= 9.8 * delta
+				node.set_meta("vel", vel)
+				node.global_position += vel * delta
+				var spin: Vector3 = node.get_meta("spin")
+				node.rotation += spin * delta
+				node.scale = Vector3.ONE * (1.0 - maxf(0.0, (t - 0.7) / 0.3))
 		keep.append(f)
 	_fading = keep
 

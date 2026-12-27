@@ -44,11 +44,14 @@ var _shell_t: float = 0.0
 var _near := true
 var _detail := Vector2i(1, 1)  ## [ik, anim_every] last sent to the rig
 var _phase := 0
+var _death_t: float = 0.0  ## seconds remaining in collapse pose
+var _was_alive: bool = true
 
 const SHIELD_SHADER := preload("res://presentation/shield.gdshader")
 ## Past this nameplates fade out: unreadable on a phone anyway.
 const NAMEPLATE_RANGE := 30.0  ## metres
 const SHELL_SECONDS := 0.3
+const DEATH_POSE_SECONDS := 1.8
 ## Animation detail (CharacterRig.set_detail), by distance from the camera:
 ## the arms hold the weapon by IK within IK_RANGE (a metre either side
 ## before switching, so it doesn't flicker at the edge); past it the clips
@@ -102,8 +105,27 @@ func update_from(prev: PlayerSimState, cur: PlayerSimState, alpha: float, time: 
 		_shell_mat.set_shader_parameter("strength", _shell_t / SHELL_SECONDS * 1.4)
 		_shell.visible = _shell_t > 0.0
 	if not cur.alive:
+		if _was_alive:
+			_was_alive = false
+			_death_t = DEATH_POSE_SECONDS
+		if _death_t > 0.0:
+			_death_t = maxf(_death_t - delta, 0.0)
+			visible = true
+			var k := 1.0 - clampf(_death_t / DEATH_POSE_SECONDS, 0.0, 1.0)
+			# Lightweight collapse fall to floor (zero ragdoll cost on mobile).
+			var fall := clampf(k * 4.5, 0.0, 1.0)
+			var ease_fall := fall * fall * (3.0 - 2.0 * fall)
+			rotation.x = -deg_to_rad(86.0) * ease_fall
+			position.y = lerpf(position.y, cur.position.y + 0.14 * ease_fall, minf(delta * 10.0, 1.0))
+			_set_detail(false, 0)
+			return
+		visible = false
 		_set_detail(false, 0)
 		return
+	if not _was_alive:
+		_was_alive = true
+		_death_t = 0.0
+		rotation.x = 0.0
 	# Never interpolate across a respawn or teleport (PLAN §3.3.4).
 	var from := prev if prev != null and prev.discontinuity_gen == cur.discontinuity_gen else cur
 	position = from.position.lerp(cur.position, alpha)
@@ -114,6 +136,8 @@ func update_from(prev: PlayerSimState, cur: PlayerSimState, alpha: float, time: 
 	var held := cur.weapon()
 	if held != null:
 		rig.set_weapon(held.id)
+	if _death_t <= 0.0:
+		rotation.x = 0.0
 	rig.animate(cur, delta, _height)
 	set_bar(cur.shield, cur.health)
 	var shimmer := 0.0
