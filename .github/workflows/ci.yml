@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, tactical/offline, feat/cf-av-fidelity]
+    branches: [main, tactical/offline, feat/cf-av-fidelity, feat/cf-maps-visual-ci]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -205,11 +205,44 @@ jobs:
           retention-days: 1
 
       - name: Upload builds
-        if: github.event_name == 'workflow_dispatch' || github.ref_name == 'tactical/offline' || github.ref_name == 'feat/cf-av-fidelity'
+        if: github.event_name == 'workflow_dispatch' || github.ref_name == 'tactical/offline' || github.ref_name == 'feat/cf-av-fidelity' || github.ref_name == 'feat/cf-maps-visual-ci'
         uses: actions/upload-artifact@v7
         with:
           name: ionfall-${{ github.run_number }}-android
           path: build/android/
+          retention-days: 3
+
+  visual-capture:
+    needs: test
+    if: github.ref_name == 'feat/cf-maps-visual-ci' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/godot-project
+        with:
+          native: ""
+
+      - name: Install headless GL dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
+
+      - name: Capture map, character, and FP weapon screenshots
+        run: |
+          mkdir -p build/visual
+          timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot \
+            --rendering-method gl_compatibility --rendering-driver opengl3 \
+            --resolution 1280x720 --disable-vsync \
+            tools/look_capture/cf_capture.tscn -- --out build/visual
+
+      - name: Upload visual capture artifacts
+        if: always() && hashFiles('build/visual/*.png') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: cf-visual-${{ github.run_number }}
+          path: build/visual/
           retention-days: 3
 
   # A v* tag drafts its GitHub release with every download (release assets
