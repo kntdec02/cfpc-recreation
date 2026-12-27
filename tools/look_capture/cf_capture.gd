@@ -96,7 +96,7 @@ func _capture_fp_weapons(log: FileAccess) -> void:
 	fpv.camera.current = true
 	var sp: Transform3D = g.spawn_points()[4]
 	var yaw := atan2(-(-sp.basis.z).x, -(-sp.basis.z).z)
-	for w_idx: int in [Weapons.PULSE, Weapons.PISTOL, Weapons.RAIL]:
+	for w_idx: int in [Weapons.PULSE, Weapons.BURST, Weapons.RAIL, Weapons.PISTOL, Weapons.SMG, Weapons.SCATTER]:
 		var w: WeaponData = Weapons.at(w_idx)
 		var s := PlayerSimState.new()
 		s.alive = true

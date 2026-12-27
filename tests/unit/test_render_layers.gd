@@ -52,6 +52,7 @@ func test_weapons_have_a_far_stand_in() -> void:
 	assert_eq(far.transform, near.transform)
 	var tris := func(m: Mesh) -> int: return (m.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	assert_lt(tris.call(far.mesh), 1600)
-	assert_gt(tris.call(near.mesh), 5000)
+	assert_gt(tris.call(near.mesh), 1000)
+	assert_lte(tris.call(far.mesh), tris.call(near.mesh), "stand-in is not heavier than near model")
 	assert_eq(far.mesh.surface_get_format(0), near.mesh.surface_get_format(0), "same pipelines as the model")
 	assert_same(far.get_active_material(0), near.get_active_material(0), "and the same material")

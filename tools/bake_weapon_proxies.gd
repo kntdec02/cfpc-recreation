@@ -49,7 +49,11 @@ static func proxy(mesh: Mesh) -> ArrayMesh:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var verts: PackedVector3Array = welded[Mesh.ARRAY_VERTEX]
 		var uvs: PackedVector2Array = welded[Mesh.ARRAY_TEX_UV]
+		var has_colors: bool = welded[Mesh.ARRAY_COLOR] != null
+		var colors: PackedColorArray = welded[Mesh.ARRAY_COLOR] if has_colors else PackedColorArray()
 		for i in indices:
+			if has_colors:
+				st.set_color(colors[i])
 			st.set_uv(uvs[i])
 			st.add_vertex(verts[i])
 		st.index()
@@ -68,18 +72,23 @@ static func proxy(mesh: Mesh) -> ArrayMesh:
 static func _weld(arrays: Array) -> Array:
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var has_colors: bool = arrays[Mesh.ARRAY_COLOR] != null
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if has_colors else PackedColorArray()
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var at := {}
 	var remap := PackedInt32Array()
 	remap.resize(verts.size())
 	var out_v := PackedVector3Array()
 	var out_uv := PackedVector2Array()
+	var out_col := PackedColorArray()
 	for v in verts.size():
 		var key := Vector3i((verts[v] * 10000.0).round())
 		if not at.has(key):
 			at[key] = out_v.size()
 			out_v.append(verts[v])
 			out_uv.append(uvs[v])
+			if has_colors:
+				out_col.append(colors[v])
 		remap[v] = at[key]
 	var out_i := PackedInt32Array()
 	for t in range(0, indices.size(), 3):
@@ -92,5 +101,7 @@ static func _weld(arrays: Array) -> Array:
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = out_v
 	out[Mesh.ARRAY_TEX_UV] = out_uv
+	if has_colors:
+		out[Mesh.ARRAY_COLOR] = out_col
 	out[Mesh.ARRAY_INDEX] = out_i
 	return out

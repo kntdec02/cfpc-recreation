@@ -102,7 +102,7 @@ func test_preload_lists_existing_mesh_files_map_first() -> void:
 			assert_true(ResourceLoader.exists(f), f)
 		var scene: String = Maps.LIST[map_id].presentation
 		assert_true(files.has(scene))
-		assert_true(files.has(WeaponModels.DIR + "pulse_rifle.glb"), "weapons listed")
+		assert_true(files.has(WeaponModels.model_path("pulse_rifle")), "weapons listed")
 		for dep in MatchPreload._dependencies(scene):
 			if files.has(dep):
 				assert_lt(files.find(dep), files.find(scene), "%s loads before the map scene" % dep)

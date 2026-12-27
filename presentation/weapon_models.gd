@@ -11,6 +11,20 @@ extends RefCounted
 ## the first-person view hold all weapons the same way.
 
 const DIR := "res://art/weapons/ionfall/"
+const TACTICAL_DIR := "res://art/weapons/tactical/"
+const TACTICAL_MAT_PATH := "res://art/weapons/tactical/tactical_atlas_mat.tres"
+const USE_TACTICAL_MODELS := true
+## Original Blender-authored classic tactical weapon meshes mapped onto existing
+## weapon IDs (keeps IONFALL sci-fi models untouched as fallback).
+const TACTICAL_MAP := {
+	&"pulse_rifle": "m4a1_std",
+	&"burst_rifle": "ak47_std",
+	&"rail_sniper": "awm_std",
+	&"mag_pistol": "deagle_std",
+	&"flux_smg": "mp5_std",
+	&"scatter_gun": "spas12_std",
+}
+const KNIFE := "knife_std"
 const SOURCE_HALF := 0.95  ## half the source models' length
 ## Where every model's handle sits, in its root's space (the old Kenney pulse
 ## rifle's, which the rigs' grips were tuned on).
@@ -23,13 +37,13 @@ const REFERENCE_GRIP := Vector3(0.0, -0.048, 0.023)
 ## Tuned against classic CrossFire PC framing grid (docs/reference/measurements/cf_weapon_framing_grid.png):
 ## receiver tucked lower-right, barrel angled slightly inward toward screen center.
 const MODELS := {
-	&"pulse_rifle": [0.40, Vector3(0.18, -0.142, -0.41), Vector2(0.0, 0.09), Vector2(0.697, -0.18), Vector2(0.4, -0.11)],
-	&"mag_pistol": [0.155, Vector3(0.155, -0.118, -0.305), Vector2(0.0, 0.36), Vector2(0.85, -0.31), Vector2(0.8, -0.68)],
+	&"pulse_rifle": [0.42, Vector3(0.18, -0.140, -0.405), Vector2(0.001, 0.032), Vector2(0.690, -0.180), Vector2(0.319, -0.041)],
+	&"mag_pistol": [0.165, Vector3(0.155, -0.118, -0.305), Vector2(0.011, 0.223), Vector2(0.845, -0.433), Vector2(0.819, -0.663)],
 	&"arc_launcher": [0.42, Vector3(0.19, -0.16, -0.405), Vector2(0.0, 0.17), Vector2(0.69, -0.19), Vector2(0.27, -0.22)],
-	&"burst_rifle": [0.41, Vector3(0.185, -0.152, -0.40), Vector2(0.0, 0.03), Vector2(0.625, -0.2), Vector2(0.38, -0.08)],
-	&"rail_sniper": [0.60, Vector3(0.17, -0.15, -0.405), Vector2(0.0, 0.04), Vector2(0.72, -0.17), Vector2(0.47, -0.13)],
-	&"scatter_gun": [0.42, Vector3(0.185, -0.152, -0.395), Vector2(0.0, 0.16), Vector2(0.71, -0.15), Vector2(0.28, -0.07)],
-	&"flux_smg": [0.32, Vector3(0.18, -0.154, -0.395), Vector2(0.0, 0.26), Vector2(0.665, -0.15), Vector2(0.3, 0.08)],
+	&"burst_rifle": [0.42, Vector3(0.185, -0.148, -0.40), Vector2(0.002, 0.013), Vector2(0.675, -0.173), Vector2(0.318, -0.031)],
+	&"rail_sniper": [0.60, Vector3(0.17, -0.148, -0.405), Vector2(0.003, 0.034), Vector2(0.691, -0.142), Vector2(0.405, -0.067)],
+	&"scatter_gun": [0.43, Vector3(0.185, -0.148, -0.395), Vector2(0.004, 0.023), Vector2(0.673, -0.173), Vector2(0.231, -0.055)],
+	&"flux_smg": [0.33, Vector3(0.18, -0.150, -0.395), Vector2(0.003, 0.018), Vector2(0.636, -0.219), Vector2(0.236, -0.059)],
 }
 const GRENADE := "frag_grenade"
 ## Past this distance (metres) a model shows its stand-in (far_path, built
@@ -40,11 +54,21 @@ const FAR_RANGE := 5.0
 const FAR_MARGIN := 0.5
 
 
+## Path to the .glb for `id` (tactical Blender model when enabled & present).
+static func model_path(id_str: String) -> String:
+	var key := StringName(id_str)
+	if USE_TACTICAL_MODELS and TACTICAL_MAP.has(key):
+		var tp := TACTICAL_DIR + String(TACTICAL_MAP[key]) + ".glb"
+		if ResourceLoader.exists(tp):
+			return tp
+	return DIR + id_str + ".glb"
+
+
 ## Every model file, for loading ahead of a match.
 static func paths() -> PackedStringArray:
 	var out := PackedStringArray()
 	for id: StringName in MODELS:
-		out.append(DIR + String(id) + ".glb")
+		out.append(model_path(String(id)))
 	out.append(DIR + GRENADE + ".glb")
 	for p in out.duplicate():
 		out.append(far_path(p))
@@ -107,10 +131,15 @@ static func grenade(height: float) -> Node3D:
 
 
 static func _load(name: String) -> Node3D:
-	var model: Node3D = (load(DIR + name + ".glb") as PackedScene).instantiate()
-	var far_mesh: Mesh = load(far_path(DIR + name + ".glb")) if ResourceLoader.exists(far_path(DIR + name + ".glb")) else null
+	var path := model_path(name)
+	var is_tactical := path.begins_with(TACTICAL_DIR)
+	var model: Node3D = (load(path) as PackedScene).instantiate()
+	var shared_mat: Material = load(TACTICAL_MAT_PATH) if is_tactical and ResourceLoader.exists(TACTICAL_MAT_PATH) else null
+	var far_mesh: Mesh = load(far_path(path)) if ResourceLoader.exists(far_path(path)) else null
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if shared_mat != null:
+			mi.set_surface_override_material(0, shared_mat)
 		if far_mesh == null:
 			continue
 		var far := MeshInstance3D.new()
@@ -118,7 +147,7 @@ static func _load(name: String) -> Node3D:
 		far.mesh = far_mesh
 		far.transform = mi.transform
 		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		far.set_surface_override_material(0, mi.get_active_material(0))
+		far.set_surface_override_material(0, shared_mat if shared_mat != null else mi.get_active_material(0))
 		far.visibility_range_begin = FAR_RANGE
 		far.visibility_range_begin_margin = FAR_MARGIN
 		mi.visibility_range_end = FAR_RANGE
