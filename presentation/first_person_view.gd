@@ -67,6 +67,7 @@ var _sway := Vector2.ZERO
 ## Classic tactical framing: subtle inward barrel cant pointing toward crosshair.
 const IDLE_YAW_CANT := 0.055
 const IDLE_PITCH_CANT := 0.02
+var _bob_phase: float = 0.0
 var _idle_phase: float = 0.0
 var _bob_amount: float = 0.0
 var _land_dip: float = 0.0
