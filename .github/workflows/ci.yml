@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, tactical/offline, feat/cf-av-fidelity, feat/cf-maps-visual-ci, feat/cf-offline-product]
+    branches: [main, tactical/offline, feat/cf-av-fidelity, feat/cf-maps-visual-ci, feat/cf-offline-product, feat/cf-weapon-foundation]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -214,7 +214,7 @@ jobs:
 
   build-android-offline:
     needs: test
-    if: github.ref_name == 'feat/cf-offline-product' || github.event_name == 'workflow_dispatch'
+    if: github.ref_name == 'feat/cf-offline-product' || github.ref_name == 'feat/cf-weapon-foundation' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -254,23 +254,73 @@ jobs:
           SIZE_MB=$(python3 -c 'import os,sys; print(f"{os.path.getsize(sys.argv[1])/1048576:.2f}")' "$APK")
           {
             echo "=== Switchyard Offline APK size: ${SIZE_MB} MB ==="
+            echo "=== Commit: ${GITHUB_SHA} ==="
             echo "=== Top 25 largest entries in APK ==="
             unzip -l "$APK" | sort -k1 -n -r | head -n 25 || true
           } | tee "$AUDIT"
-          echo "=== Verify NO EOS libraries ==="
-          if unzip -l "$APK" | grep -E -i "eosg|eossdk"; then
-            echo "::error::EOS library leaked into offline APK!"
-            exit 1
+          echo "=== Verify ARM64 libraries ===" | tee -a "$AUDIT"
+          unzip -l "$APK" | grep "lib/arm64-v8a/" | tee -a "$AUDIT"
+          unzip -l "$APK" | grep -q "lib/arm64-v8a/libionfall_native"
+          if unzip -l "$APK" | grep -E "lib/(armeabi-v7a|x86|x86_64)/"; then
+            echo "::warning::Non-ARM64 native library found in APK" | tee -a "$AUDIT"
           fi
-          echo "=== Check AndroidManifest permissions ==="
+          echo "=== Verify tactical weapon assets INCLUDED ===" | tee -a "$AUDIT"
+          APK_LIST=$(mktemp)
+          unzip -l "$APK" > "$APK_LIST"
+          for asset in \
+            "m4a1_std" "ak47_std" "awm_std" "deagle_std" "mp5_std" "spas12_std" "knife_std" \
+            "m4a1_std_far" "ak47_std_far" "awm_std_far" "deagle_std_far" "mp5_std_far" "spas12_std_far" \
+            "tactical_atlas_albedo" "tactical_atlas_mr" "tactical_atlas_normal" "tactical_atlas_mat"; do
+            if grep -q "$asset" "$APK_LIST"; then
+              echo "OK   included: $asset" | tee -a "$AUDIT"
+            else
+              echo "MISS missing:  $asset" | tee -a "$AUDIT"
+            fi
+          done
+          echo "=== Verify replaced sci-fi weapons, Blender sources & EOS EXCLUDED ===" | tee -a "$AUDIT"
+          for forbidden in \
+            "art/weapons/src/" \
+            "pulse_rifle.glb" \
+            "burst_rifle.glb" \
+            "rail_sniper.glb" \
+            "mag_pistol.glb" \
+            "flux_smg.glb" \
+            "scatter_gun.glb" \
+            "pulse_rifle_far" \
+            "burst_rifle_far" \
+            "rail_sniper_far" \
+            "mag_pistol_far" \
+            "flux_smg_far" \
+            "scatter_gun_far" \
+            "eosg" "eossdk"; do
+            if grep -qi "$forbidden" "$APK_LIST"; then
+              echo "FAIL leaked:   $forbidden" | tee -a "$AUDIT"
+              exit 1
+            else
+              echo "OK   excluded: $forbidden" | tee -a "$AUDIT"
+            fi
+          done
+          rm -f "$APK_LIST"
+          echo "=== Check APK signature & package badging ===" | tee -a "$AUDIT"
+          APKSIGNER="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner"
+          if [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK" | tee -a "$AUDIT"
+          fi
           AAPT2="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/aapt2"
           if [ -x "$AAPT2" ]; then
-            "$AAPT2" dump permissions "$APK" | tee -a "$AUDIT"
-            if grep -q "android.permission.INTERNET" "$AUDIT"; then
-              echo "::warning::INTERNET permission still present in APK manifest (check Godot Android template defaults)"
+            "$AAPT2" dump badging "$APK" | head -n 5 | tee -a "$AUDIT"
+            echo "=== Check AndroidManifest permissions ===" | tee -a "$AUDIT"
+            PERMS=$(mktemp)
+            "$AAPT2" dump permissions "$APK" | tee "$PERMS" | tee -a "$AUDIT"
+            if grep -q "android.permission.INTERNET" "$PERMS"; then
+              echo "::warning::INTERNET permission present in APK manifest (Godot debug export may add it; check export_presets.cfg)" | tee -a "$AUDIT"
+            else
+              echo "OK   no INTERNET permission" | tee -a "$AUDIT"
             fi
+            rm -f "$PERMS"
           fi
-          bash tools/check_16kb.sh "$APK"
+          echo "=== 16 KB page alignment check ===" | tee -a "$AUDIT"
+          bash tools/check_16kb.sh "$APK" 2>&1 | tee -a "$AUDIT"
 
       - name: Upload Switchyard Offline APK
         uses: actions/upload-artifact@v7
