@@ -24,7 +24,16 @@ func before_each() -> void:
 func _add_bots(n: int) -> void:
 	for i in n:
 		var id := 1000 + i
-		world.add_player(id, Loadouts.ffa(), "Bot %d" % i, true)
+		var bot := world.add_player(id, Loadouts.ffa(), "Bot %d" % i, true)
+		# The test arena navmesh includes JUMP_MANTLE / DOUBLE_JUMP_MANTLE links;
+		# enable arena traversal flags on these arena-bot tests (tactical defaults
+		# are verified in test_tactical_crossfire.gd).
+		var arena_cfg: MovementConfig = bot.config.duplicate()
+		arena_cfg.allow_mantle = true
+		arena_cfg.allow_double_jump = true
+		arena_cfg.gravity = 15.0
+		arena_cfg.jump_velocity = 6.0
+		bot.config = arena_cfg
 		brains[id] = BotBrain.new(world, nav, id, 77 + i)
 
 

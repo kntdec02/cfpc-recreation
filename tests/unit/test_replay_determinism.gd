@@ -69,6 +69,23 @@ func _new_player(seed_value: int) -> Array:
 	var world := SimHarness.make_world(seed_value)
 	add_child_autofree(world)
 	var p := world.add_player(1, SimHarness.loadout(), "replay", false)
+	# Exercise legacy arena movement capabilities (SLIDE, MANTLE, double jump)
+	# so replay determinism covers every Move enum state; tactical defaults are
+	# tested separately in test_tactical_crossfire.gd.
+	var arena_cfg: MovementConfig = p.config.duplicate()
+	arena_cfg.walk_speed = 6.0
+	arena_cfg.sprint_speed = 8.5
+	arena_cfg.gravity = 15.0
+	arena_cfg.jump_velocity = 6.0
+	arena_cfg.allow_double_jump = true
+	arena_cfg.allow_slide = true
+	arena_cfg.allow_mantle = true
+	arena_cfg.allow_sprint = true
+	arena_cfg.sprint_blocks_fire = true
+	arena_cfg.quiet_walk_enabled = false
+	arena_cfg.use_weapon_move_speed = false
+	arena_cfg.crouch_jump_tuck = false
+	p.config = arena_cfg
 	SimHarness.place(p, Vector3(-11, 0.05, 15.5), 0.0)
 	return [world, p]
 

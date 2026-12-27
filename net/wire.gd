@@ -11,6 +11,50 @@ const POS_LIMIT := 8388607
 const VEL_SCALE := 100.0
 
 
+## Strict RFC 3629 UTF-8 validator: rejects malformed byte sequences cleanly
+## before calling get_string_from_utf8() (prevents C++ Unicode parsing errors
+## on hostile/fuzzed packets).
+static func is_valid_utf8(b: PackedByteArray) -> bool:
+	var i := 0
+	var sz := b.size()
+	while i < sz:
+		var c := b[i]
+		if c < 0x80:
+			i += 1
+		elif c >= 0xC2 and c <= 0xDF:
+			if i + 1 >= sz or (b[i + 1] & 0xC0) != 0x80:
+				return false
+			i += 2
+		elif c >= 0xE0 and c <= 0xEF:
+			if i + 2 >= sz:
+				return false
+			var c1 := b[i + 1]
+			var c2 := b[i + 2]
+			if (c1 & 0xC0) != 0x80 or (c2 & 0xC0) != 0x80:
+				return false
+			if c == 0xE0 and c1 < 0xA0:
+				return false  # overlong
+			if c == 0xED and c1 >= 0xA0:
+				return false  # UTF-16 surrogate
+			i += 3
+		elif c >= 0xF0 and c <= 0xF4:
+			if i + 3 >= sz:
+				return false
+			var c1 := b[i + 1]
+			var c2 := b[i + 2]
+			var c3 := b[i + 3]
+			if (c1 & 0xC0) != 0x80 or (c2 & 0xC0) != 0x80 or (c3 & 0xC0) != 0x80:
+				return false
+			if c == 0xF0 and c1 < 0x90:
+				return false  # overlong
+			if c == 0xF4 and c1 >= 0x90:
+				return false  # > U+10FFFF
+			i += 4
+		else:
+			return false
+	return true
+
+
 class Writer:
 	var _b := StreamPeerBuffer.new()
 
@@ -153,4 +197,8 @@ class Reader:
 			ok = false
 			return ""
 		_p += n
-		return _d.slice(_p - n, _p).get_string_from_utf8()
+		var raw := _d.slice(_p - n, _p)
+		if not Wire.is_valid_utf8(raw):
+			ok = false
+			return ""
+		return raw.get_string_from_utf8()
