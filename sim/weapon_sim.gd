@@ -31,7 +31,8 @@ static func step(p: SimPlayer, cmd: PlayerCommand, executed: int, match_seed: in
 	if s.melee_cooldown > 0:
 		s.melee_cooldown -= 1
 	_settle_recoil(s)
-	var busy := s.sprinting or s.move_state == PlayerSimState.Move.MANTLE
+	_settle_bloom(s)
+	var busy := (p.config.sprint_blocks_fire and s.sprinting) or s.move_state == PlayerSimState.Move.MANTLE
 
 	# Switching first: a slot request lives in one command only, and the
 	# melee and grenade early returns below used to drop it.
@@ -39,12 +40,23 @@ static func step(p: SimPlayer, cmd: PlayerCommand, executed: int, match_seed: in
 	if cmd.weapon_slot >= 0 and cmd.weapon_slot < s.weapons.size():
 		requested = cmd.weapon_slot
 	elif ActionInput.has(executed, Action.SWITCH):
-		requested = (s.weapon_slot + 1) % s.weapons.size()
+		if s.last_weapon_slot != s.weapon_slot and s.last_weapon_slot >= 0 and s.last_weapon_slot < s.weapons.size():
+			requested = s.last_weapon_slot
+		else:
+			requested = (s.weapon_slot + 1) % s.weapons.size()
 	if requested != s.weapon_slot:
-		s.reload[s.weapon_slot] = 0
-		s.burst_left[s.weapon_slot] = 0
+		var old_slot := s.weapon_slot
+		var old_data := s.weapon(old_slot)
+		s.reload[old_slot] = 0
+		s.burst_left[old_slot] = 0
+		if old_data != null and old_data.quick_switch_resets_cooldown:
+			s.cooldown[old_slot] = 0
+		s.last_weapon_slot = old_slot
 		s.weapon_slot = requested
 		s.switch_ticks = s.weapon(requested).raise_ticks
+		s.recoil = Vector2.ZERO
+		s.recoil_hold = 0
+		s.spread_bloom = 0.0
 
 	# Melee and grenades work with any weapon up (not while mantling).
 	if ActionInput.has(executed, Action.MELEE) and s.melee_cooldown == 0 and s.move_state != PlayerSimState.Move.MANTLE:
@@ -145,8 +157,9 @@ static func _fire(p: SimPlayer, w: int, data: WeaponData, match_seed: int, scope
 	s.mag[w] -= 1
 	var aim := aim_direction(s.aim_yaw(), s.aim_pitch())
 	var shot := _shot(p, data, aim)
+	var spread := effective_spread_degrees(s, data, scoped, p.config.walk_speed)
 	_kick(s, data, Sim.hash_ints([match_seed, p.net_id, p.entity_gen, s.action_seq, 0x7EC0]), scoped)
-	var spread := data.spread_degrees * (data.scope_spread if scoped else 1.0)
+	s.spread_bloom = minf(s.spread_bloom + data.bloom_per_shot_degrees, data.bloom_max_degrees)
 	for i in maxi(data.pellets, 1):
 		var seed_value := Sim.hash_ints([match_seed, p.net_id, p.entity_gen, s.action_seq, i])
 		if data.pellets <= 1:
@@ -154,6 +167,32 @@ static func _fire(p: SimPlayer, w: int, data: WeaponData, match_seed: int, scope
 		shot.pellets.append(spread_direction(aim, spread, seed_value))
 	shot.direction = shot.pellets[0]
 	return shot
+
+
+## Dynamic tactical spread (CrossFire PC): base spread modified by scope,
+## stance (crouch bonus), movement speed, airborne penalty, and shot bloom.
+static func effective_spread_degrees(s: PlayerSimState, data: WeaponData, scoped: bool, ref_walk_speed: float = 5.8) -> float:
+	if data == null:
+		return 0.0
+	var spread := data.spread_degrees * (data.scope_spread if scoped else 1.0)
+	if data.scope_overlay and scoped:
+		return spread  # scoped bolt-action sniper is pinpoint unless moving/airborne
+	if s.stance == PlayerSimState.Stance.CROUCH:
+		spread *= data.crouch_spread_multiplier
+	if s.move_state == PlayerSimState.Move.AIR:
+		spread += data.air_spread_degrees
+	else:
+		var hspeed := Vector2(s.velocity.x, s.velocity.z).length()
+		var move_frac := clampf(hspeed / maxf(ref_walk_speed, 0.1), 0.0, 1.0)
+		spread += data.move_spread_degrees * move_frac
+	spread += s.spread_bloom * (data.scope_spread if scoped else 1.0)
+	return spread
+
+
+static func _settle_bloom(s: PlayerSimState) -> void:
+	var data := s.weapon()
+	if data != null and s.spread_bloom > 0.0:
+		s.spread_bloom = move_toward(s.spread_bloom, 0.0, data.bloom_decay_per_second / Sim.TICK_RATE)
 
 
 ## Recoil: the held weapon's settle back towards the look direction, once

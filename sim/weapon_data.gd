@@ -29,6 +29,17 @@ enum FireMode { AUTO, SEMI, BURST, PROJECTILE }
 @export var spread_degrees: float = 0.5
 ## Pellet weapons (Scatter Gun): rays per shot, each with its own spread.
 @export var pellets: int = 1
+## Unscoped movement speed multiplier (applied when MovementConfig.use_weapon_move_speed is true).
+@export_range(0.5, 1.1) var move_speed_multiplier: float = 1.0
+## Dynamic tactical spread (CrossFire PC): crouch bonus, moving/airborne penalty, sustained bloom.
+@export_range(0.3, 1.0) var crouch_spread_multiplier: float = 0.72
+@export var move_spread_degrees: float = 1.2
+@export var air_spread_degrees: float = 4.0
+@export var bloom_per_shot_degrees: float = 0.3
+@export var bloom_max_degrees: float = 3.0
+@export var bloom_decay_per_second: float = 5.5
+## Quick-switch resets remaining bolt/fire cooldown when switching away (classic CF sniper feel).
+@export var quick_switch_resets_cooldown: bool = false
 
 @export_group("Scope")
 ## Aiming (right mouse button / the touch scope button) zooms the view by

@@ -48,3 +48,9 @@ extends Resource
 @export var extra_bots_per_human: int = 1
 ## Bots get one difficulty level harder every this many waves.
 @export var waves_per_difficulty_step: int = 3
+
+@export_group("Elimination (Classic Tactical Rounds)")
+@export var elimination_rounds_to_win: int = 7
+@export var elimination_freeze_ticks: int = 180
+@export var elimination_round_ticks: int = 9000
+@export var elimination_round_end_ticks: int = 210

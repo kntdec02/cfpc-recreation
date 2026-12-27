@@ -17,7 +17,7 @@ static func step(p: SimPlayer, cmd: PlayerCommand, executed: int) -> void:
 	s.pitch = cmd.pitch_radians()
 	if not s.alive:
 		return
-	if s.move_state == Move.MANTLE:
+	if s.move_state == Move.MANTLE and cfg.allow_mantle:
 		_step_mantle(p)
 		return
 	if s.is_on_floor():
@@ -34,6 +34,8 @@ static func step(p: SimPlayer, cmd: PlayerCommand, executed: int) -> void:
 	var crouch_held := cmd.is_held(Held.CROUCH)
 	var scoped := WeaponSim.is_scoped(s, cmd)
 	var jump_pressed := ActionInput.has(executed, PlayerCommand.Action.JUMP)
+	var quiet_walk := cfg.quiet_walk_enabled and not cfg.allow_sprint \
+			and cmd.is_held(Held.SPRINT) and not crouch_held and not scoped
 
 	if jump_pressed:
 		s.jump_buffer_ticks = cfg.jump_buffer_ticks
@@ -41,12 +43,12 @@ static func step(p: SimPlayer, cmd: PlayerCommand, executed: int) -> void:
 		s.jump_buffer_ticks -= 1
 
 	if s.is_on_floor():
-		s.sprinting = cmd.is_held(Held.SPRINT) and mv.y > 0.5 and not crouch_held and not scoped
-	elif mv.y <= 0.5:
+		s.sprinting = cfg.allow_sprint and cmd.is_held(Held.SPRINT) and mv.y > 0.5 and not crouch_held and not scoped
+	elif not cfg.allow_sprint or mv.y <= 0.5:
 		s.sprinting = false
 
 	var hvel := Vector3(s.velocity.x, 0.0, s.velocity.z)
-	if s.move_state == Move.GROUND and crouch_held and s.stance == Stance.STAND \
+	if cfg.allow_slide and s.move_state == Move.GROUND and crouch_held and s.stance == Stance.STAND \
 			and hvel.length() >= cfg.slide_min_speed:
 		var speed := minf(hvel.length() + cfg.slide_boost, cfg.slide_max_speed)
 		s.velocity = hvel.normalized() * speed
@@ -56,10 +58,18 @@ static func step(p: SimPlayer, cmd: PlayerCommand, executed: int) -> void:
 		s.sprinting = false
 
 	if s.move_state != Move.SLIDE:
+		var prev_stance := s.stance
 		if crouch_held:
 			s.stance = Stance.CROUCH
 		elif s.stance != Stance.STAND and _fits(p, s.position, cfg.stand_height):
 			s.stance = Stance.STAND
+		# Classic crouch-jump: tucking legs up slightly in mid-air helps clear crates.
+		if cfg.crouch_jump_tuck and s.move_state == Move.AIR and prev_stance != s.stance:
+			var lift := cfg.crouch_jump_lift if s.stance == Stance.CROUCH else -cfg.crouch_jump_lift
+			var shifted := p.global_position + Vector3(0.0, lift, 0.0)
+			if lift > 0.0 or _fits(p, shifted, cfg.stand_height):
+				p.global_position = shifted
+				s.position = shifted
 	p.apply_stance_shape(s.stance)
 
 	var can_ground_jump := s.is_on_floor() \
@@ -72,12 +82,12 @@ static func step(p: SimPlayer, cmd: PlayerCommand, executed: int) -> void:
 			_end_slide(p, crouch_held)
 		s.move_state = Move.AIR
 	elif s.move_state == Move.AIR:
-		if mv.y > 0.5 and cmd.is_held(Held.JUMP):
+		if cfg.allow_mantle and mv.y > 0.5 and cmd.is_held(Held.JUMP):
 			var target: Variant = _find_mantle_target(p, fwd)
 			if target != null:
 				_start_mantle(p, target)
 				return
-		if jump_pressed and s.air_jumps_left > 0:
+		if cfg.allow_double_jump and jump_pressed and s.air_jumps_left > 0:
 			s.air_jumps_left -= 1
 			s.jump_buffer_ticks = 0
 			s.velocity.y = cfg.double_jump_velocity
@@ -98,6 +108,10 @@ static func step(p: SimPlayer, cmd: PlayerCommand, executed: int) -> void:
 				max_speed = cfg.sprint_speed
 			elif s.stance == Stance.CROUCH:
 				max_speed = cfg.crouch_speed
+			elif quiet_walk:
+				max_speed = cfg.quiet_walk_speed
+			if cfg.use_weapon_move_speed and s.weapon() != null:
+				max_speed *= s.weapon().move_speed_multiplier
 			if scoped:
 				max_speed = minf(max_speed, cfg.walk_speed * s.weapon().scope_move_speed)
 			_accelerate(s, wish_dir, max_speed * wish_len, cfg.ground_accel, dt)

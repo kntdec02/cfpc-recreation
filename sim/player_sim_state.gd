@@ -40,6 +40,7 @@ var discontinuity_gen: int = 0
 # Weapons: each slot holds a Weapons.ALL index, so pickups can change it.
 var action_seq: int = 0
 var weapon_slot: int = 0
+var last_weapon_slot: int = 0
 var switch_ticks: int = 0
 var weapons := PackedInt32Array()
 var mag := PackedInt32Array()
@@ -55,6 +56,8 @@ var melee_cooldown: int = 0
 ## (radians), and the ticks until it starts to settle back.
 var recoil := Vector2.ZERO
 var recoil_hold: int = 0
+## Dynamic inaccuracy bloom accumulated from consecutive shots (degrees).
+var spread_bloom: float = 0.0
 
 # Input bookkeeping
 var last_presses := PackedByteArray([0, 0, 0, 0, 0, 0, 0])
@@ -79,12 +82,14 @@ func init_weapons(loadout: Array[WeaponData]) -> void:
 	for i in n:
 		set_slot(i, Weapons.index_of(loadout[i].id), loadout[i].mag_size, loadout[i].reserve)
 	weapon_slot = 0
+	last_weapon_slot = 0
 	switch_ticks = 0
 	grenades = Balance.PLAYER.grenades_per_life
 	throw_cooldown = 0
 	melee_cooldown = 0
 	recoil = Vector2.ZERO
 	recoil_hold = 0
+	spread_bloom = 0.0
 
 
 ## Puts weapon `index` (Weapons.ALL) in `slot` with the given ammo.
@@ -150,6 +155,7 @@ func copy() -> PlayerSimState:
 	s.discontinuity_gen = discontinuity_gen
 	s.action_seq = action_seq
 	s.weapon_slot = weapon_slot
+	s.last_weapon_slot = last_weapon_slot
 	s.switch_ticks = switch_ticks
 	s.weapons = weapons.duplicate()
 	s.mag = mag.duplicate()
@@ -163,6 +169,7 @@ func copy() -> PlayerSimState:
 	s.melee_cooldown = melee_cooldown
 	s.recoil = recoil
 	s.recoil_hold = recoil_hold
+	s.spread_bloom = spread_bloom
 	s.last_presses = last_presses.duplicate()
 	s.pending_presses = pending_presses.duplicate()
 	s.input_anomalies = input_anomalies

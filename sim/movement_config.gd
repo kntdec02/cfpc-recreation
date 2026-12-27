@@ -6,8 +6,25 @@ extends Resource
 @export_group("Speeds (m/s)")
 @export var walk_speed: float = 6.0
 @export var sprint_speed: float = 8.5
+@export var quiet_walk_speed: float = 3.2
 @export var crouch_speed: float = 3.0
 @export var air_wish_speed_cap: float = 1.2
+
+@export_group("Tactical Rules (CrossFire PC)")
+## Classic tactical shooters disable arena movement abilities; toggleable in
+## data/movement_config.tres so tests and maps stay flexible.
+@export var allow_double_jump: bool = true
+@export var allow_slide: bool = true
+@export var allow_mantle: bool = true
+@export var allow_sprint: bool = true
+@export var sprint_blocks_fire: bool = true
+## When true and allow_sprint is false, Shift activates silent tactical walk.
+@export var quiet_walk_enabled: bool = false
+## Apply WeaponData.move_speed_multiplier to unscoped ground movement.
+@export var use_weapon_move_speed: bool = false
+## Classic crouch-jump: crouching while airborne tucks the legs slightly.
+@export var crouch_jump_tuck: bool = false
+@export var crouch_jump_lift: float = 0.25
 
 @export_group("Acceleration")
 @export var ground_accel: float = 12.0

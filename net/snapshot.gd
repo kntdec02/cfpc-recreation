@@ -135,14 +135,14 @@ static func write_owner(w: Wire.Writer, s: PlayerSimState) -> void:
 	w.u8(s.mantle_tick)
 	if s.move_state == PlayerSimState.Move.MANTLE:
 		w.vec_f32(s.mantle_start).vec_f32(s.mantle_target)
-	w.u32(s.action_seq).u8(s.weapon_slot).u8(s.switch_ticks).u8(s.mag.size())
+	w.u32(s.action_seq).u8(s.weapon_slot).u8(s.last_weapon_slot).u8(s.switch_ticks).u8(s.mag.size())
 	for i in s.mag.size():
 		w.u8(s.weapons[i]).u16(s.mag[i]).u16(s.reserve[i]).u8(s.cooldown[i]).u8(s.reload[i]).u8(s.burst_left[i]).u8(s.burst_timer[i])
 	w.u8(s.grenades).u8(s.throw_cooldown).u8(s.melee_cooldown)
 	w.bytes(s.last_presses).bytes(s.pending_presses)
 	w.f32(s.shield).f32(s.health).u8(s.life_gen & 0xFF).u8(s.discontinuity_gen & 0xFF)
 	w.u8(mini(s.spawn_protection_ticks, 255)).u32(s.respawn_tick)
-	w.f32(s.recoil.x).f32(s.recoil.y).u8(mini(s.recoil_hold, 255))
+	w.f32(s.recoil.x).f32(s.recoil.y).u8(mini(s.recoil_hold, 255)).f32(s.spread_bloom)
 
 
 static func read_owner(r: Wire.Reader) -> PlayerSimState:
@@ -165,6 +165,7 @@ static func read_owner(r: Wire.Reader) -> PlayerSimState:
 		s.mantle_target = r.vec_f32()
 	s.action_seq = r.u32()
 	s.weapon_slot = r.u8()
+	s.last_weapon_slot = r.u8()
 	s.switch_ticks = r.u8()
 	var n := r.u8()
 	if n > 8 or s.move_state > PlayerSimState.Move.DEAD or s.stance > PlayerSimState.Stance.SLIDE:
@@ -204,4 +205,5 @@ static func read_owner(r: Wire.Reader) -> PlayerSimState:
 	s.respawn_tick = r.u32()
 	s.recoil = Vector2(r.f32(), r.f32())
 	s.recoil_hold = r.u8()
+	s.spread_bloom = r.f32()
 	return s
