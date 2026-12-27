@@ -32,7 +32,9 @@ var _space: PhysicsDirectSpaceState3D
 
 ## Bakes from the colliders under `gameplay` and generates traversal links.
 ## Call after the map's bodies are in the physics space (one physics frame).
-func build(gameplay: Node3D) -> void:
+func build(gameplay: Node3D, movement_cfg: MovementConfig = null) -> void:
+	var allow_mantle := movement_cfg == null or movement_cfg.allow_mantle
+	var allow_double_jump := movement_cfg == null or movement_cfg.allow_double_jump
 	navmesh.agent_radius = AGENT_RADIUS
 	navmesh.agent_height = AGENT_HEIGHT
 	navmesh.agent_max_climb = AGENT_CLIMB
@@ -57,7 +59,7 @@ func build(gameplay: Node3D) -> void:
 		push_warning("BotNavigation: empty navmesh")
 		return
 	await _wait_until_queryable(verts[0])
-	_generate_links()
+	_generate_links(allow_mantle, allow_double_jump)
 	if gameplay.has_method("jump_pads"):
 		for pad: Dictionary in gameplay.jump_pads():
 			_add_pad_link(pad)
@@ -124,7 +126,7 @@ func closest_point(p: Vector3) -> Vector3:
 
 # --- Link generation ---
 
-func _generate_links() -> void:
+func _generate_links(allow_mantle: bool = true, allow_double_jump: bool = true) -> void:
 	var verts := navmesh.get_vertices()
 	var edge_count := {}
 	var polys := []
@@ -156,16 +158,17 @@ func _generate_links() -> void:
 			var samples := maxi(1, int(length / PROBE_SPACING))
 			for s in samples:
 				var p := a.lerp(b, (s + 0.5) / samples)
-				_probe(p, normal, placed)
+				_probe(p, normal, placed, allow_mantle, allow_double_jump)
 
 
-func _probe(edge_point: Vector3, normal: Vector3, placed: Array[Vector3]) -> void:
+func _probe(edge_point: Vector3, normal: Vector3, placed: Array[Vector3], allow_mantle: bool = true, allow_double_jump: bool = true) -> void:
 	for p in placed:
 		if p.distance_to(edge_point) < LINK_MIN_SPACING:
 			return
 	for reach: float in PROBE_REACH:
 		var probe := edge_point + normal * (reach + AGENT_RADIUS)
-		var landing: Variant = _ground(probe, edge_point.y + DOUBLE_JUMP_MANTLE_MAX + 0.5)
+		var max_h := DOUBLE_JUMP_MANTLE_MAX if (allow_mantle and allow_double_jump) else (MANTLE_MAX if allow_mantle else MIN_STEP)
+		var landing: Variant = _ground(probe, edge_point.y + max_h + 0.5)
 		if landing == null:
 			continue
 		var target := closest_point(landing)
@@ -174,9 +177,9 @@ func _probe(edge_point: Vector3, normal: Vector3, placed: Array[Vector3]) -> voi
 			continue
 		var dh: float = target.y - edge_point.y
 		var traversal := Traversal.NONE
-		if dh > MIN_STEP and dh <= MANTLE_MAX:
+		if allow_mantle and dh > MIN_STEP and dh <= MANTLE_MAX:
 			traversal = Traversal.JUMP_MANTLE
-		elif dh > MANTLE_MAX and dh <= DOUBLE_JUMP_MANTLE_MAX:
+		elif allow_mantle and allow_double_jump and dh > MANTLE_MAX and dh <= DOUBLE_JUMP_MANTLE_MAX:
 			traversal = Traversal.DOUBLE_JUMP_MANTLE
 		elif dh < -MIN_STEP and dh >= -MAX_DROP:
 			traversal = Traversal.DROP

@@ -45,7 +45,13 @@ const DEFAULTS := {
 		"aim_toggle": false,
 		"aim_assist": true,  ## touch only (PLAN §3.11)
 		"auto_fire": false,  ## touch only
-		"touch_layout": {},  ## {v: 2, button id: [x, y, scale]} (TouchControls.DEFAULT_BUTTONS units)
+		"walk_mode": "hold",  ## touch quiet-walk button: hold / tap
+		"crouch_mode": "tap",  ## touch crouch button: tap / hold
+		"joystick_fixed": false,  ## touch left movement stick: floating vs fixed
+		"left_fire_button": false,  ## optional claw secondary fire button
+		"quick_switch_button": true,  ## dedicated quick weapon switch button
+		"left_hand_layout": false,  ## mirror mobile HUD controls for left-handed play
+		"touch_layout": {},  ## {v: 4, button id: [x, y, scale]} (TouchControls.DEFAULT_BUTTONS units)
 		"touch_opacity": 0.8,
 		"keymap": {},  ## action -> physical keycode overrides
 	},

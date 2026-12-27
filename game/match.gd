@@ -212,7 +212,7 @@ func _ready() -> void:
 		var nav := BotNavigation.new()
 		nav.name = "BotNavigation"
 		add_child(nav)
-		nav.build(gameplay)  # async: bots wait until it's ready
+		nav.build(gameplay, MOVEMENT)  # async: bots wait until it's ready
 		server.bot_nav = nav
 		server.max_combatants = config.max_combatants()
 		# The host's bots stay as players join; a spectator's place goes to one more.

@@ -14,6 +14,9 @@ var look_pitch: float = 0.0
 var touch_move := Vector2.ZERO
 var touch_held: int = 0
 var enabled: bool = true
+## In tactical mode (CrossFire PC allowlist), Held.SPRINT represents Quiet Walk
+## and excluded arena movement abilities are suppressed.
+var tactical_mode: bool = true
 ## Mouse and touch look speed multiplier; the match lowers it while scoped
 ## so the zoomed view turns at the same on-screen speed.
 var look_scale: float = 1.0
@@ -43,6 +46,7 @@ var _sprint_on: bool = false
 
 
 func _ready() -> void:
+	tactical_mode = Platform.is_offline_product()
 	_ensure_actions()
 	apply_keymap()
 	Events.settings_changed.connect(func(section: String, key: String, _value: Variant) -> void:
@@ -116,6 +120,8 @@ func build_command(tick: int) -> PlayerCommand:
 	if _mouse_aim:
 		held |= Held.AIM
 	var sprint := _sprint_on if Settings.get_value("input", "sprint_toggle") else Input.is_action_pressed("sprint")
+	if tactical_mode and Settings.get_value("input", "walk_mode") == "tap":
+		sprint = _sprint_on or Input.is_action_pressed("sprint")
 	var crouch := _crouch_on if Settings.get_value("input", "crouch_toggle") else Input.is_action_pressed("crouch")
 	if sprint:
 		held |= Held.SPRINT

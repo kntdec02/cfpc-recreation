@@ -58,6 +58,36 @@ func apply_results(results: Dictionary, player_id: int, completed: bool = true, 
 	return gained
 
 
+func set_nickname(raw: String) -> Dictionary:
+	var res := data.set_nickname(raw)
+	if res.ok:
+		Settings.set_value("profile", "name", res.cleaned)
+		Settings.save_settings()
+		save()
+	return res
+
+
+func claim_starter_character(char_id: String) -> bool:
+	if not data.select_starter_character(char_id):
+		return false
+	data.grant_starter_kit_once()
+	Settings.set_value("profile", "character", char_id)
+	Settings.save_settings()
+	save()
+	return true
+
+
+func complete_training(completed: bool) -> int:
+	var gained := data.finish_training(completed)
+	save()
+	return gained
+
+
+func remember_location(server_id: String, channel_id: String = "") -> void:
+	data.set_last_location(server_id, channel_id)
+	save()
+
+
 func _keep_corrupt() -> void:
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
 	for suffix in ["", ".bak"]:

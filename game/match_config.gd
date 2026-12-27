@@ -129,22 +129,36 @@ static func make(p_mode: int, p_name: String, p_bots: int = 0, p_address: String
 	return c
 
 
-## The player's name from settings, generating and saving one on first use.
+## The player's name: prefers the versioned Profile nickname when set,
+## falling back to settings (and generating a pilot tag only for legacy flows).
 static func profile_name() -> String:
+	if Profile != null and Profile.data != null:
+		var nick := Profile.data.nickname()
+		if not nick.is_empty():
+			return nick
 	var v: Variant = Settings.get_value("profile", "name")
 	var n: String = v if v is String else ""
 	if n.strip_edges().length() < 3:
+		if Platform.is_offline_product():
+			return ""
 		n = "Pilot%03d" % (randi() % 1000)
 		Settings.set_value("profile", "name", n)
 		Settings.save_settings()
 	return n
 
 
-## The chosen character's index (CharacterRig.SELECTABLE); the default if
-## it is still locked.
+## The chosen character's index (CharacterRig.SELECTABLE); allows the player's
+## granted starter character even at level 1, else falls back if locked.
 static func profile_character() -> int:
 	var v: Variant = Settings.get_value("profile", "character")
-	var i := CharacterRig.selectable_index(v if v is String else "")
+	var style: String = v if v is String else ""
+	if Profile != null and Profile.data != null and Profile.data.starter_granted():
+		if style.is_empty():
+			style = Profile.data.starter_character_id()
+		var i_starter := CharacterRig.selectable_index(style)
+		if style == Profile.data.starter_character_id():
+			return i_starter
+	var i := CharacterRig.selectable_index(style)
 	return i if Unlocks.character_level(CharacterRig.SELECTABLE[i]) <= Unlocks.level() else 0
 
 

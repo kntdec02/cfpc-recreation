@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, tactical/offline, feat/cf-av-fidelity, feat/cf-maps-visual-ci, feat/cf-offline-product, feat/cf-weapon-foundation]
+    branches: [main, tactical/offline, feat/cf-av-fidelity, feat/cf-maps-visual-ci, feat/cf-offline-product, feat/cf-weapon-foundation, feat/switchyard-classic-startup]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -214,7 +214,7 @@ jobs:
 
   build-android-offline:
     needs: test
-    if: github.ref_name == 'feat/cf-offline-product' || github.ref_name == 'feat/cf-weapon-foundation' || github.event_name == 'workflow_dispatch'
+    if: github.ref_name == 'feat/cf-offline-product' || github.ref_name == 'feat/cf-weapon-foundation' || github.ref_name == 'feat/switchyard-classic-startup' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -270,7 +270,9 @@ jobs:
           for asset in \
             "m4a1_std" "ak47_std" "awm_std" "deagle_std" "mp5_std" "spas12_std" "knife_std" \
             "m4a1_std_far" "ak47_std_far" "awm_std_far" "deagle_std_far" "mp5_std_far" "spas12_std_far" \
-            "tactical_atlas_albedo" "tactical_atlas_mr" "tactical_atlas_normal" "tactical_atlas_mat"; do
+            "tactical_atlas_albedo" "tactical_atlas_mr" "tactical_atlas_normal" "tactical_atlas_mat" \
+            "world_servers.json" "boot_screen" "server_select" "channel_select" "channel_lobby" "training_camp" \
+            "ui/maps/depot.png" "ui/maps/junction.png"; do
             if grep -q "$asset" "$APK_LIST"; then
               echo "OK   included: $asset" | tee -a "$AUDIT"
             else

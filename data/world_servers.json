@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "rule_source": "provisional_switchyard",
+  "note": "Original provisional Switchyard configuration. Not a historical Gameclub PH server roster.",
+  "ranks": [
+    {"rank": 1, "title": "Recruit", "min_level": 1, "max_level": 1},
+    {"rank": 2, "title": "Private", "min_level": 2, "max_level": 2},
+    {"rank": 3, "title": "Corporal", "min_level": 3, "max_level": 3},
+    {"rank": 4, "title": "Sergeant", "min_level": 4, "max_level": 4},
+    {"rank": 5, "title": "Staff Sergeant", "min_level": 5, "max_level": 5},
+    {"rank": 6, "title": "Lieutenant", "min_level": 6, "max_level": 6},
+    {"rank": 7, "title": "Captain", "min_level": 7, "max_level": 7},
+    {"rank": 8, "title": "Major", "min_level": 8, "max_level": 8},
+    {"rank": 9, "title": "Colonel", "min_level": 9, "max_level": 9},
+    {"rank": 10, "title": "Commander", "min_level": 10, "max_level": null}
+  ],
+  "servers": [
+    {
+      "id": "harbor",
+      "label": "Harbor",
+      "description": "General public rooms for all ranks.",
+      "purpose": "general",
+      "access_kind": "open",
+      "min_rank": 1,
+      "max_rank": null,
+      "gp_bonus_pct": 0,
+      "xp_bonus_pct": 0,
+      "capacity": 200,
+      "channels": [
+        {"id": "harbor-1", "label": "Channel 1", "capacity": 50, "community_preference": "casual_rooms"},
+        {"id": "harbor-2", "label": "Channel 2", "capacity": 50, "community_preference": "depot_focus"},
+        {"id": "harbor-3", "label": "Channel 3", "capacity": 50, "community_preference": "junction_focus"},
+        {"id": "harbor-4", "label": "Channel 4", "capacity": 50, "community_preference": "tactical_4v4"}
+      ]
+    },
+    {
+      "id": "foundry",
+      "label": "Foundry",
+      "description": "Standard public server with balanced room rotation.",
+      "purpose": "general",
+      "access_kind": "open",
+      "min_rank": 1,
+      "max_rank": null,
+      "gp_bonus_pct": 0,
+      "xp_bonus_pct": 5,
+      "capacity": 200,
+      "channels": [
+        {"id": "foundry-1", "label": "Channel 1", "capacity": 50, "community_preference": "casual_rooms"},
+        {"id": "foundry-2", "label": "Channel 2", "capacity": 50, "community_preference": "depot_focus"},
+        {"id": "foundry-3", "label": "Channel 3", "capacity": 50, "community_preference": "junction_focus"},
+        {"id": "foundry-4", "label": "Channel 4", "capacity": 50, "community_preference": "tactical_4v4"}
+      ]
+    },
+    {
+      "id": "cadet_yard",
+      "label": "Cadet Yard",
+      "description": "Newcomer server for Recruit through Corporal.",
+      "purpose": "beginner",
+      "access_kind": "rank_gated",
+      "min_rank": 1,
+      "max_rank": 3,
+      "gp_bonus_pct": 10,
+      "xp_bonus_pct": 15,
+      "capacity": 120,
+      "channels": [
+        {"id": "cadet-1", "label": "Channel 1", "capacity": 40, "community_preference": "casual_rooms"},
+        {"id": "cadet-2", "label": "Channel 2", "capacity": 40, "community_preference": "depot_focus"},
+        {"id": "cadet-3", "label": "Channel 3", "capacity": 40, "community_preference": "junction_focus"}
+      ]
+    },
+    {
+      "id": "frontier",
+      "label": "Frontier",
+      "description": "Experienced server for Sergeant and higher.",
+      "purpose": "veteran",
+      "access_kind": "rank_gated",
+      "min_rank": 4,
+      "max_rank": null,
+      "gp_bonus_pct": 10,
+      "xp_bonus_pct": 10,
+      "capacity": 160,
+      "channels": [
+        {"id": "frontier-1", "label": "Channel 1", "capacity": 40, "community_preference": "tactical_4v4"},
+        {"id": "frontier-2", "label": "Channel 2", "capacity": 40, "community_preference": "depot_focus"},
+        {"id": "frontier-3", "label": "Channel 3", "capacity": 40, "community_preference": "junction_focus"},
+        {"id": "frontier-4", "label": "Channel 4", "capacity": 40, "community_preference": "tactical_4v4"}
+      ]
+    },
+    {
+      "id": "brigade",
+      "label": "Brigade",
+      "description": "Dedicated squad server (squad features deferred in offline phase).",
+      "purpose": "squad",
+      "access_kind": "rank_gated",
+      "min_rank": 2,
+      "max_rank": null,
+      "gp_bonus_pct": 5,
+      "xp_bonus_pct": 5,
+      "capacity": 80,
+      "channels": [
+        {"id": "brigade-1", "label": "Squad 1", "capacity": 40, "community_preference": "tactical_4v4"},
+        {"id": "brigade-2", "label": "Squad 2", "capacity": 40, "community_preference": "tactical_4v4"}
+      ]
+    }
+  ],
+  "announcements": [
+    {
+      "title": "Switchyard Offline Build",
+      "body": "Server, channel and room populations are simulated locally for offline play. No login or network required."
+    },
+    {
+      "title": "Provisional Server Rules",
+      "body": "Server names, rank limits, bonuses and channel tags are original Switchyard defaults until region-specific records are verified."
+    },
+    {
+      "title": "Active Mode: Elimination",
+      "body": "Frozen Depot and Cross Junction Elimination rooms are active internally. Training Camp teaches the tactical movement allowlist."
+    }
+  ]
+}

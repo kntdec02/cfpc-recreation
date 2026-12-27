@@ -35,14 +35,14 @@ const LIST := {
 	"depot": {
 		"name": "Frozen Depot",
 		"blurb": "Compact snowy warehouse yard (Elimination)",
-		"thumb": "res://ui/maps/spire.png",
+		"thumb": "res://ui/maps/depot.png",
 		"gameplay": "res://maps/depot/gameplay.tscn",
 		"presentation": "res://maps/depot/presentation.tscn",
 	},
 	"junction": {
 		"name": "Cross Junction",
 		"blurb": "Concrete cross-yard & sniper alleys (Elimination)",
-		"thumb": "res://ui/maps/foundry.png",
+		"thumb": "res://ui/maps/junction.png",
 		"gameplay": "res://maps/junction/gameplay.tscn",
 		"presentation": "res://maps/junction/presentation.tscn",
 	},

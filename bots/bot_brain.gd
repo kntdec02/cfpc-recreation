@@ -546,16 +546,21 @@ func _follow(tick: int, p: SimPlayer, goal_pos: Vector3) -> Vector3:
 
 
 ## Jumps for traversal links: jump + hold for mantles, a second jump near the
-## apex for tall ledges. Mantling itself is the normal movement code.
+## apex for tall ledges when allowed by the active MovementConfig.
 func _traversal_inputs(p: SimPlayer, move: Vector3) -> int:
 	if _traversal == T.NONE or _traversal == T.DROP or _traversal == T.PAD or move.length_squared() < 0.01:
+		return 0
+	var cfg := p.config if p.config != null else _world.movement_config
+	var allow_mantle := cfg == null or cfg.allow_mantle
+	var allow_dj := cfg == null or cfg.allow_double_jump
+	if not allow_mantle and (_traversal == T.JUMP_MANTLE or _traversal == T.DOUBLE_JUMP_MANTLE):
 		return 0
 	var s := p.state
 	var on_floor := s.move_state != PlayerSimState.Move.AIR and s.move_state != PlayerSimState.Move.MANTLE
 	if on_floor and _traversal_jumps == 0:
 		_press(Action.JUMP)
 		_traversal_jumps = 1
-	elif _traversal == T.DOUBLE_JUMP_MANTLE and _traversal_jumps == 1 and not on_floor and s.velocity.y < 1.5:
+	elif allow_dj and _traversal == T.DOUBLE_JUMP_MANTLE and _traversal_jumps == 1 and not on_floor and s.velocity.y < 1.5:
 		_press(Action.JUMP)
 		_traversal_jumps = 2
 	return Held.JUMP

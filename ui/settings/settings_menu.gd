@@ -22,6 +22,12 @@ const SCHEMA := {
 		["input", "aim_toggle", "SETTING_AIM_TOGGLE", "check"],
 		["input", "aim_assist", "SETTING_AIM_ASSIST", "check"],
 		["input", "auto_fire", "SETTING_AUTO_FIRE", "check"],
+		["input", "walk_mode", "Quiet Walk button mode", "choice", ["hold", "tap"]],
+		["input", "crouch_mode", "Crouch button mode", "choice", ["tap", "hold"]],
+		["input", "joystick_fixed", "Fixed movement joystick", "check"],
+		["input", "left_fire_button", "Left fire button (claw)", "check"],
+		["input", "quick_switch_button", "Quick weapon switch button", "check"],
+		["input", "left_hand_layout", "Mirror controls (left-handed)", "check"],
 		["input", "touch_layout", "SETTING_TOUCH_LAYOUT", "action", "open_touch_editor"],
 	],
 	"SETTINGS_TAB_VIDEO": [
@@ -144,8 +150,10 @@ func _build_tab(tab_name: String, rows: Array) -> Control:
 	for row in rows:
 		if row[1] in DESKTOP_ONLY and not Settings.has_window_modes():
 			continue
+		if Platform.is_offline_product() and row[1] in ["browser_players", "check"]:
+			continue
 		var label := Label.new()
-		label.text = row[2]
+		label.text = "Quiet walk: toggle instead of hold" if (Platform.is_offline_product() and row[1] == "sprint_toggle") else row[2]
 		label.custom_minimum_size.x = 340
 		grid.add_child(label)
 		var control := _control_for(row)
@@ -221,7 +229,7 @@ func _build_about_tab() -> Control:
 	margin.add_theme_constant_override("margin_right", 24)
 	margin.add_child(box)
 	scroll.add_child(margin)
-	box.add_child(UiStyle.label("MENU_TITLE", &"HeaderLabel"))
+	box.add_child(UiStyle.label("SWITCHYARD" if Platform.is_offline_product() else "MENU_TITLE", &"HeaderLabel"))
 	box.add_child(UiStyle.label(tr("ABOUT_VERSION") % BuildInfo.display_string(), &"DimLabel"))
 	var heading := UiStyle.label("ABOUT_CREDITS")
 	heading.add_theme_font_size_override("font_size", 26)
@@ -232,6 +240,8 @@ func _build_about_tab() -> Control:
 	grid.add_theme_constant_override("v_separation", 8)
 	box.add_child(grid)
 	for c: Array in CREDITS:
+		if Platform.is_offline_product() and c[0] == "ABOUT_CREDIT_ONLINE":
+			continue
 		grid.add_child(UiStyle.label(c[0]))
 		var who := UiStyle.label(c[1], &"DimLabel")
 		who.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -242,14 +252,15 @@ func _build_about_tab() -> Control:
 		var license := UiStyle.label(c[2], &"DimLabel")
 		license.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		grid.add_child(license)
-	var note := UiStyle.label("ABOUT_LICENSE", &"DimLabel")
+	var note := UiStyle.label("Switchyard offline tactical build. Original server/channel rules and interface; open-source code and licensed third-party assets." if Platform.is_offline_product() else "ABOUT_LICENSE", &"DimLabel")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD
 	box.add_child(note)
-	var link := UiStyle.menu_button("ABOUT_SOURCE")
-	link.custom_minimum_size = Vector2(320, 44)
-	link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	link.pressed.connect(func() -> void: OS.shell_open(REPO_URL))
-	box.add_child(link)
+	if not Platform.is_offline_product():
+		var link := UiStyle.menu_button("ABOUT_SOURCE")
+		link.custom_minimum_size = Vector2(320, 44)
+		link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		link.pressed.connect(func() -> void: OS.shell_open(REPO_URL))
+		box.add_child(link)
 	return scroll
 
 
@@ -263,7 +274,14 @@ func _build_keys_tab() -> Control:
 	scroll.add_child(grid)
 	for action: String in REMAPPABLE:
 		var label := Label.new()
-		label.text = "ACTION_" + action.to_upper()
+		if Platform.is_offline_product():
+			match action:
+				"sprint": label.text = "Quiet walk"
+				"jump": label.text = "Jump"
+				"crouch": label.text = "Crouch"
+				_: label.text = "ACTION_" + action.to_upper()
+		else:
+			label.text = "ACTION_" + action.to_upper()
 		label.custom_minimum_size.x = 340
 		grid.add_child(label)
 		var button := Button.new()
@@ -311,6 +329,8 @@ func _refresh_keys() -> void:
 
 static func _choice_label(c: Variant) -> String:
 	if c is String:
+		if c in ["hold", "tap"]:
+			return c.capitalize()
 		var r := Settings.parse_resolution(c)
 		if r != Vector2i.ZERO:
 			return "%d × %d" % [r.x, r.y]

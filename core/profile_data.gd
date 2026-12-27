@@ -5,9 +5,16 @@ extends RefCounted
 ## split vs players / vs bots, XP and levels, and idempotent application of
 ## match results (each result id once; the last 200 ids are kept).
 
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 const MAX_APPLIED_IDS := 200
 const TICK_RATE := 60  ## simulation ticks per second (sim/sim.gd), for time played
+## Provisional Switchyard local starter values (NOT historical PH claims).
+const PROVISIONAL_STARTER_GP := 4000
+const PROVISIONAL_TRAINING_XP := 250
+const ONBOARDING_STAGES := ["nickname", "character", "starter_grant", "training", "complete"]
+const TUTORIAL_STATES := ["pending", "skipped", "completed"]
+const NICKNAME_MIN_LEN := 3
+const NICKNAME_MAX_LEN := 12
 
 ## XP (PLAN §3.13, provisional). Bot-related values are halved (PLAN §2.7).
 const XP_KILL := 10
@@ -16,9 +23,9 @@ const XP_PER_10_SECONDS := 1
 const XP_WIN := 100
 const XP_COMPLETE := 30
 
-## Migrations: version N -> N + 1. Add one function per schema change and a
+## Migrations: version N -> N + 1. Add one branch per schema change and a
 ## fixture in tests/fixtures/profile_vN.json (tests load every fixture).
-const MIGRATIONS := {}
+const MIGRATIONS := {1: true}
 
 var data: Dictionary = {}
 
@@ -29,11 +36,36 @@ static func fresh() -> ProfileData:
 		"version": SCHEMA_VERSION,
 		"created_unix": int(Time.get_unix_time_from_system()),
 		"xp": 0,
+		"gp": 0,
+		"nickname": "",
+		"onboarding_stage": "nickname",
+		"starter_character_id": "",
+		"starter_granted": false,
+		"starter_items": [],
+		"tutorial_state": "pending",
+		"tutorial_reward_granted": false,
+		"last_server_id": "",
+		"last_channel_id": "",
 		"stats": _empty_stats(),
 		"applied_results": [],
 		"unconfirmed_results": 0,
 	}
 	return p
+
+
+static func _migrate_v1_to_v2(d: Dictionary) -> Dictionary:
+	var out := d.duplicate(true)
+	out["gp"] = int(out.get("gp", 0))
+	out["nickname"] = str(out.get("nickname", ""))
+	out["onboarding_stage"] = str(out.get("onboarding_stage", "nickname"))
+	out["starter_character_id"] = str(out.get("starter_character_id", ""))
+	out["starter_granted"] = bool(out.get("starter_granted", false))
+	out["starter_items"] = Array(out.get("starter_items", []))
+	out["tutorial_state"] = str(out.get("tutorial_state", "pending"))
+	out["tutorial_reward_granted"] = bool(out.get("tutorial_reward_granted", false))
+	out["last_server_id"] = str(out.get("last_server_id", ""))
+	out["last_channel_id"] = str(out.get("last_channel_id", ""))
+	return out
 
 
 static func _empty_stats() -> Dictionary:
@@ -89,9 +121,11 @@ static func _parse(text: String) -> Variant:
 static func migrate(d: Dictionary) -> Dictionary:
 	var version := int(d.version)
 	while version < SCHEMA_VERSION:
-		if not MIGRATIONS.has(version):
-			return {}
-		d = MIGRATIONS[version].call(d)
+		match version:
+			1:
+				d = _migrate_v1_to_v2(d)
+			_:
+				return {}
 		version += 1
 		d.version = version
 	return d
@@ -115,8 +149,134 @@ func _normalize() -> void:
 		wk[w] = int(wk[w])
 	data.stats = stats
 	data.xp = int(data.get("xp", 0))
+	data.gp = int(data.get("gp", 0))
+	data.nickname = str(data.get("nickname", ""))
+	var stage := str(data.get("onboarding_stage", "nickname"))
+	data.onboarding_stage = stage if stage in ONBOARDING_STAGES else "nickname"
+	data.starter_character_id = str(data.get("starter_character_id", ""))
+	data.starter_granted = bool(data.get("starter_granted", false))
+	data.starter_items = Array(data.get("starter_items", []))
+	var tstate := str(data.get("tutorial_state", "pending"))
+	data.tutorial_state = tstate if tstate in TUTORIAL_STATES else "pending"
+	data.tutorial_reward_granted = bool(data.get("tutorial_reward_granted", false))
+	data.last_server_id = str(data.get("last_server_id", ""))
+	data.last_channel_id = str(data.get("last_channel_id", ""))
 	data.unconfirmed_results = int(data.get("unconfirmed_results", 0))
 	data.applied_results = Array(data.get("applied_results", []))
+
+
+# --- Onboarding & identity (Switchyard local profile) ---
+
+static func validate_nickname(raw: String) -> Dictionary:
+	var cleaned := raw.strip_edges()
+	if cleaned.length() < NICKNAME_MIN_LEN:
+		return {"ok": false, "cleaned": cleaned, "error": "Callsign must be at least %d characters." % NICKNAME_MIN_LEN}
+	if cleaned.length() > NICKNAME_MAX_LEN:
+		return {"ok": false, "cleaned": cleaned.left(NICKNAME_MAX_LEN), "error": "Callsign must be at most %d characters." % NICKNAME_MAX_LEN}
+	var rx := RegEx.create_from_string("^[A-Za-z0-9_\\-\\*\\[\\]]+$")
+	if rx.search(cleaned) == null:
+		return {"ok": false, "cleaned": cleaned, "error": "Use letters, numbers, or _ - * [ ] only."}
+	return {"ok": true, "cleaned": cleaned, "error": ""}
+
+
+func nickname() -> String:
+	return str(data.get("nickname", ""))
+
+
+func gp() -> int:
+	return int(data.get("gp", 0))
+
+
+func onboarding_stage() -> String:
+	return str(data.get("onboarding_stage", "nickname"))
+
+
+func is_onboarding_complete() -> bool:
+	return onboarding_stage() == "complete"
+
+
+func starter_character_id() -> String:
+	return str(data.get("starter_character_id", ""))
+
+
+func starter_granted() -> bool:
+	return bool(data.get("starter_granted", false))
+
+
+func tutorial_state() -> String:
+	return str(data.get("tutorial_state", "pending"))
+
+
+func last_server_id() -> String:
+	return str(data.get("last_server_id", ""))
+
+
+func last_channel_id() -> String:
+	return str(data.get("last_channel_id", ""))
+
+
+func rank_info() -> Dictionary:
+	return WorldCatalog.rank_for_level(level_for(xp()).level)
+
+
+func rank_number() -> int:
+	return int(rank_info().rank)
+
+
+func set_nickname(raw: String) -> Dictionary:
+	var v := validate_nickname(raw)
+	if not v.ok:
+		return v
+	data.nickname = v.cleaned
+	if onboarding_stage() == "nickname":
+		data.onboarding_stage = "character"
+	return v
+
+
+func select_starter_character(char_id: String) -> bool:
+	if not StarterRoster.is_valid_starter(char_id):
+		return false
+	data.starter_character_id = char_id
+	if onboarding_stage() in ["nickname", "character"]:
+		data.onboarding_stage = "starter_grant"
+	return true
+
+
+## Atomic & idempotent starter kit grant: returns true only the first time.
+func grant_starter_kit_once(items: Array = [], bonus_gp: int = PROVISIONAL_STARTER_GP) -> bool:
+	if bool(data.get("starter_granted", false)):
+		if onboarding_stage() == "starter_grant":
+			data.onboarding_stage = "training"
+		return false
+	var entry := StarterRoster.find(starter_character_id())
+	var granted_items: Array = items.duplicate() if not items.is_empty() else Array(entry.get("starter_items", ["pulse_rifle", "mag_pistol", "frag_grenade", "melee"]))
+	data.starter_granted = true
+	data.starter_items = granted_items
+	data.gp = int(data.get("gp", 0)) + maxi(bonus_gp, 0)
+	if onboarding_stage() in ["nickname", "character", "starter_grant"]:
+		data.onboarding_stage = "training"
+	return true
+
+
+## Records training completion or skip once; awards XP at most once on completion.
+func finish_training(completed: bool, xp_reward: int = PROVISIONAL_TRAINING_XP) -> int:
+	var gained := 0
+	if completed:
+		data.tutorial_state = "completed"
+		if not bool(data.get("tutorial_reward_granted", false)):
+			data.tutorial_reward_granted = true
+			gained = maxi(xp_reward, 0)
+			data.xp = int(data.get("xp", 0)) + gained
+	elif tutorial_state() != "completed":
+		data.tutorial_state = "skipped"
+	data.onboarding_stage = "complete"
+	return gained
+
+
+func set_last_location(server_id: String, channel_id: String = "") -> void:
+	if not server_id.is_empty():
+		data.last_server_id = server_id
+	data.last_channel_id = channel_id
 
 
 # --- Progress ---

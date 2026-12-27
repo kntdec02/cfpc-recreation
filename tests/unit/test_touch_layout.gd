@@ -44,7 +44,7 @@ func test_v2_layouts_with_removed_buttons_are_replaced() -> void:
 	tc.apply_layout({"v": 2, "fire": [0.5, 0.5, 1.2], "reload": [0.47, 0.22, 1.0]})
 	var l := tc.layout()
 	assert_eq(l.fire, [TouchControls.DEFAULT_BUTTONS[0].pos.x, TouchControls.DEFAULT_BUTTONS[0].pos.y, 1.0])
-	assert_false(l.has("reload"), "Reload is now a tap on the ammo counter")
+	assert_eq(l.reload, [TouchControls.DEFAULT_BUTTONS[4].pos.x, TouchControls.DEFAULT_BUTTONS[4].pos.y, 1.0], "v4 resets to tactical defaults")
 
 
 func test_scope_button_toggles_aim() -> void:
@@ -62,8 +62,25 @@ func test_cluster_buttons_dont_overlap() -> void:
 	var b := TouchControls.DEFAULT_BUTTONS
 	for i in b.size():
 		for j in range(i + 1, b.size()):
+			if str(b[i].get("side", "right")) != str(b[j].get("side", "right")):
+				continue
 			var gap: float = (b[i].pos as Vector2).distance_to(b[j].pos) - b[i].radius - b[j].radius
 			assert_gt(gap, 0.02, "%s and %s apart" % [b[i].id, b[j].id])
+
+
+func test_tactical_joystick_does_not_trigger_quiet_walk() -> void:
+	var tc := TouchControls.new()
+	tc.tactical_mode = true
+	tc.input = InputAdapter.new()
+	add_child_autofree(tc.input)
+	add_child_autofree(tc)
+	tc._apply_move_drag(Vector2(100, 300), Vector2(100, 150))  # pushed fully upward
+	assert_eq(tc.input.touch_held & PlayerCommand.Held.SPRINT, 0, "full forward push is normal run, not quiet walk")
+	assert_gt(tc.input.touch_move.y, 0.9)
+	tc.walk_on = true
+	assert_ne(tc.input.touch_held & PlayerCommand.Held.SPRINT, 0, "dedicated walk button activates quiet walk")
+	tc.release_all()
+	assert_eq(tc.input.touch_held & PlayerCommand.Held.SPRINT, 0, "release_all clears walk")
 
 
 func test_editor_saves() -> void:

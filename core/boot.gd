@@ -4,6 +4,7 @@ extends Node
 ## the `--server` user argument, never from `--headless` alone).
 
 const MAIN_MENU := "res://ui/main_menu/main_menu.tscn"
+const SWITCHYARD_BOOT := "res://ui/startup/boot_screen.tscn"
 const SERVER_MAIN := "res://server/server_main.tscn"
 const TEST_CLIENTS := "res://game/test_clients.tscn"
 
@@ -24,10 +25,18 @@ func _ready() -> void:
 	if Platform.user_args.has("--lighting-test"):
 		get_tree().change_scene_to_file.call_deferred("res://maps/lighting_test/lighting_test.tscn")
 		return
-	var target := SERVER_MAIN if Platform.is_dedicated_server() else MAIN_MENU
+	var client_entry := SWITCHYARD_BOOT if (Platform.is_offline_product() and not _has_legacy_quick_flag()) else MAIN_MENU
+	var target := SERVER_MAIN if Platform.is_dedicated_server() else client_entry
 	if not Platform.is_dedicated_server() and Platform.user_args.has("--test-clients"):
 		target = TEST_CLIENTS
 	get_tree().change_scene_to_file.call_deferred(target)
+
+
+func _has_legacy_quick_flag() -> bool:
+	for f: String in ["--play", "--host", "--lobby", "--join", "--open-settings", "--open-profile", "--open-stats", "--legacy-menu"]:
+		if Platform.user_args.has(f):
+			return true
+	return false
 
 
 ## Release check (PLAN §3.16): every translated string accented, 40% longer
