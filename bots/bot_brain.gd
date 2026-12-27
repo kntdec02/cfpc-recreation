@@ -134,16 +134,20 @@ func command_for(tick: int, p: SimPlayer) -> PlayerCommand:
 	var move := Vector3.ZERO
 	var look_at := Vector3.INF
 	var target: SimPlayer = _world.players.get(target_id)
+	# In tactical CrossFire mode (allow_sprint=false), Held.SPRINT triggers
+	# quiet-walk (3.2 m/s instead of 5.4 m/s), so only hold it when sprinting
+	# actually exists.
+	var run_held := Held.SPRINT if (_world.movement_config == null or _world.movement_config.allow_sprint) else 0
 	match goal:
 		Goal.ATTACK:
 			move = _attack_move(tick, p, target)
 			look_at = _aim_point(target, p)
 		Goal.CHASE:
 			move = _follow(tick, p, _last_seen_pos)
-			held |= Held.SPRINT if move.length() > 0.5 else 0
+			held |= run_held if move.length() > 0.5 else 0
 		Goal.RETREAT, Goal.PICKUP, Goal.OBJECTIVE:
 			move = _follow(tick, p, _path_goal)
-			held |= Held.SPRINT if move.length() > 0.5 else 0
+			held |= run_held if move.length() > 0.5 else 0
 			if goal == Goal.PICKUP and _power_weapon_in_reach(p):
 				_press(Action.INTERACT)  # weapons aren't taken by walking over them
 		_:
@@ -160,7 +164,7 @@ func command_for(tick: int, p: SimPlayer) -> PlayerCommand:
 					_path = []
 					_last_repath = -100000
 				move = _follow(tick, p, _path_goal)
-			held |= Held.SPRINT if move.length() > 0.5 else 0
+			held |= run_held if move.length() > 0.5 else 0
 	move = _stuck_recovery(tick, p, move)
 	held |= _traversal_inputs(p, move)
 	# Look: at the target while fighting, along the way otherwise.

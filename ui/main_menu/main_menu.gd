@@ -45,6 +45,7 @@ var _mode_chips: HBoxContainer
 var _solo_hint: Label
 var _duration_chips: HBoxContainer
 var _bot_stepper: Stepper
+var _team_size_chips: HBoxContainer
 var _difficulty_chips: HBoxContainer
 var _ff_chips: HBoxContainer
 var _address_edit: LineEdit
@@ -168,9 +169,9 @@ func _build_home() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(spacer)
-	var title := UiStyle.label("MENU_TITLE", &"TitleLabel")
+	var title := UiStyle.label("SWITCHYARD" if Platform.is_offline_product() else "MENU_TITLE", &"TitleLabel")
 	title.name = "Title"
-	title.add_theme_font_size_override("font_size", 112)
+	title.add_theme_font_size_override("font_size", 96 if Platform.is_offline_product() else 112)
 	column.add_child(title)
 	var bar := ColorRect.new()
 	bar.name = "TitleBar"
@@ -178,8 +179,9 @@ func _build_home() -> void:
 	bar.custom_minimum_size = Vector2(120, 4)
 	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(bar)
-	# The browser build is single player only: no LAN or internet play there.
-	var tagline := UiStyle.label("MENU_TAGLINE_WEB" if Platform.is_web() else "MENU_TAGLINE", &"DimLabel")
+	var tag_text := "Offline tactical FPS · Classic Elimination" if Platform.is_offline_product() \
+			else ("MENU_TAGLINE_WEB" if Platform.is_web() else "MENU_TAGLINE")
+	var tagline := UiStyle.label(tag_text, &"DimLabel")
 	tagline.add_theme_font_size_override("font_size", 20)
 	column.add_child(tagline)
 	var gap := Control.new()
@@ -199,6 +201,7 @@ func _build_home() -> void:
 	storage.visible = not Platform.storage_available
 	_notices.add_child(storage)
 	_update_notice = UpdateNotice.new()
+	_update_notice.visible = not Platform.is_offline_product()
 	_notices.add_child(_update_notice)
 
 	var cards := HBoxContainer.new()
@@ -206,22 +209,25 @@ func _build_home() -> void:
 	cards.add_theme_constant_override("separation", 18)
 	cards.custom_minimum_size.y = 220 if Platform.is_mobile() else CARD_DESKTOP.y
 	column.add_child(cards)
-	var solo := _card(cards, "MENU_SINGLE_PLAYER", "MENU_SINGLE_PLAYER_SUB", "solo", _show.bind(Page.SOLO))
+	var solo_title := "PLAY" if Platform.is_offline_product() else "MENU_SINGLE_PLAYER"
+	var solo_sub := "1v1–4v4 Tactical Elimination vs Bots" if Platform.is_offline_product() else "MENU_SINGLE_PLAYER_SUB"
+	var solo := _card(cards, solo_title, solo_sub, "solo", _show.bind(Page.SOLO))
 	_opener[Page.SOLO] = solo
 	_first[Page.HOME] = solo
-	# Web builds can't host (PLAN §3.20); they join a native host that also
-	# serves browsers over WebSocket.
-	if not Platform.is_web():
-		# Internet play (decision 0005) only where the EOS backend is
-		# available; elsewhere Host opens a LAN lobby directly.
-		var host := _card(cards, "MENU_HOST", "MENU_HOST_SUB" if Online.available() else "MENU_HOST_LAN_SUB",
-				"host", _show.bind(Page.HOST) if Online.available() else _host_lobby.bind(false))
-		host.accent = UiStyle.GOOD
-		_opener[Page.HOST] = host
-	var join := _card(cards, "MENU_JOIN", "MENU_JOIN_SUB_WEB" if Platform.is_web() else "MENU_JOIN_SUB", "join",
-			_show.bind(Page.JOIN))
-	join.accent = UiStyle.WARN
-	_opener[Page.JOIN] = join
+	if not Platform.is_offline_product():
+		# Web builds can't host (PLAN §3.20); they join a native host that also
+		# serves browsers over WebSocket.
+		if not Platform.is_web():
+			# Internet play (decision 0005) only where the EOS backend is
+			# available; elsewhere Host opens a LAN lobby directly.
+			var host := _card(cards, "MENU_HOST", "MENU_HOST_SUB" if Online.available() else "MENU_HOST_LAN_SUB",
+					"host", _show.bind(Page.HOST) if Online.available() else _host_lobby.bind(false))
+			host.accent = UiStyle.GOOD
+			_opener[Page.HOST] = host
+		var join := _card(cards, "MENU_JOIN", "MENU_JOIN_SUB_WEB" if Platform.is_web() else "MENU_JOIN_SUB", "join",
+				_show.bind(Page.JOIN))
+		join.accent = UiStyle.WARN
+		_opener[Page.JOIN] = join
 
 
 func _card(row: HBoxContainer, title: String, subtitle: String, icon: String, action: Callable) -> MenuTile:
@@ -287,7 +293,7 @@ func _build_solo() -> void:
 	maps.add_theme_constant_override("separation", 18)
 	maps.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(maps)
-	for id: String in Maps.PLAYABLE:
+	for id: String in _available_maps():
 		var tile := MenuTile.make(Maps.LIST[id].name, Maps.LIST[id].blurb, "", load(Maps.LIST[id].thumb))
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.selected = id == c.map
@@ -303,8 +309,11 @@ func _build_solo() -> void:
 			LobbySession.DURATIONS.find(c.minutes),
 			func(i: int) -> void: _save_choice("minutes", LobbySession.DURATIONS[i]))
 	var bot_options := HBoxContainer.new()
-	bot_options.add_theme_constant_override("separation", 40)
+	bot_options.add_theme_constant_override("separation", 24)
 	column.add_child(bot_options)
+	var ts_idx := clampi((c.bots + 1) / 2 - 1, 0, 3)
+	_team_size_chips = _option(bot_options, "TEAM SIZE", ["1v1", "2v2", "3v3", "4v4"], ts_idx,
+			func(i: int) -> void: _save_choice("bots", (i + 1) * 2 - 1))
 	_bot_stepper = _stepper(bot_options, "MENU_SECTION_BOTS", Stepper.new(1, c.max_bots(), c.clamp_bots(c.bots, false)),
 			func(n: int) -> void: _save_choice("bots", n))
 	_difficulty_chips = _option(bot_options, "MENU_SECTION_BOT_DIFFICULTY", MenuKit.difficulty_labels(),
@@ -567,17 +576,31 @@ func _save_choice(key: String, value: Variant) -> void:
 	_update_solo()
 
 
+func _available_maps() -> Array:
+	if OS.has_feature("offline"):
+		return ["depot", "junction"]
+	return Maps.PLAYABLE
+
+
 func _update_solo() -> void:
 	var c := MatchConfig.make(MatchConfig.Mode.OFFLINE, "", MatchConfig.profile_bots())
+	var avail := _available_maps()
+	if not avail.has(c.map):
+		c.map = avail[0]
 	for i in _map_tiles.size():
-		_map_tiles[i].selected = Maps.PLAYABLE[i] == c.map
+		_map_tiles[i].selected = avail[i] == c.map
 	MenuKit.select_chip(_mode_chips, c.game_mode)
 	var bots := c.clamp_bots(c.bots, false)
 	if c.game_mode == GameMode.WAVES:
 		_solo_hint.text = tr("MENU_SOLO_HINT_WAVES")
+	elif c.game_mode == GameMode.ELIMINATION:
+		var side := maxi((bots + 1) / 2, 1)
+		_solo_hint.text = "Classic Elimination · First to %d rounds · %dv%d" % [Balance.MODES.elimination_rounds_to_win, side, side]
 	else:
 		_solo_hint.text = tr("MENU_SOLO_HINT_ONE") if bots == 1 else tr("MENU_SOLO_HINT") % bots
 	MenuKit.select_chip(_duration_chips, LobbySession.DURATIONS.find(c.minutes))
+	if _team_size_chips != null:
+		MenuKit.select_chip(_team_size_chips, clampi((bots + 1) / 2 - 1, 0, 3))
 	_bot_stepper.set_value(bots)
 	MenuKit.select_chip(_difficulty_chips, c.bot_difficulty)
 	MenuKit.select_chip(_ff_chips, 1 if c.friendly_fire else 0)
@@ -589,6 +612,8 @@ func _update_solo() -> void:
 ## After a match was lost to the network, a button rejoins it with our
 ## token while the server keeps our place (PLAN §3.4: 60 s).
 func _offer_rejoin() -> void:
+	if Platform.is_offline_product():
+		return
 	var offer := MatchConfig.open_rejoin()
 	if offer.is_empty():
 		return

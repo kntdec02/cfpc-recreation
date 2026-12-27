@@ -80,7 +80,7 @@ func step(tick: int, alive_counts: PackedInt32Array, hp_sums: PackedFloat32Array
 				round_number += 1
 				phase = Phase.FREEZE
 				phase_ends_tick = tick + freeze_ticks
-				return "round_start"
+				return "round_next"
 	return ""
 
 

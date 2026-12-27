@@ -12,7 +12,8 @@ var _time: float = 0.0
 
 
 func _ready() -> void:
-	var station := Maps.presentation(Maps.DEFAULT)
+	var map_id := "depot" if Platform.is_offline_product() and Maps.has("depot") else Maps.DEFAULT
+	var station := Maps.presentation(map_id)
 	add_child(station)
 	RenderLayers.light_dynamic_with_baked_lights(station, Settings.video("lights") == true)
 	Settings.apply_environment(station)

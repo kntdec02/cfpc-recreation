@@ -51,7 +51,7 @@ func _ready() -> void:
 
 ## Whether this build updates itself or tells about updates.
 func supported() -> bool:
-	if Platform.is_dedicated_server() or OS.has_feature("web") or platform().is_empty():
+	if Platform.is_dedicated_server() or Platform.is_offline_product() or OS.has_feature("web") or platform().is_empty():
 		return false
 	return not OS.is_debug_build() or Platform.user_args.has("--update-check")
 

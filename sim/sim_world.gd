@@ -169,6 +169,22 @@ func reset_match(seed_value: int) -> void:
 		_spawn(players[id])
 
 
+## Round reset for Elimination mode: resets positions, projectiles, pickups
+## and flags while preserving match-level `scores` and `team_scores`.
+func reset_round(seed_value: int) -> void:
+	match_seed = seed_value
+	_rng.seed = seed_value
+	projectiles.clear()
+	_recent_deaths.clear()
+	_reset_pickups()
+	for f in flags:
+		_flag_home(f)
+	var ids := players.keys()
+	ids.sort()
+	for id in ids:
+		_spawn(players[id])
+
+
 ## Spawns `p` again now (its team changed, PLAN §2.5).
 func respawn(p: SimPlayer) -> void:
 	_spawn(p)

@@ -114,6 +114,12 @@ func is_web() -> bool:
 	return OS.has_feature("web")
 
 
+## Standalone offline tactical product build (Switchyard): disables online
+## matchmaking, LAN hosting, EOS, and GitHub update checks.
+func is_offline_product() -> bool:
+	return OS.has_feature("offline") or String(ProjectSettings.get_setting("application/config/name")) == "Switchyard"
+
+
 func is_android() -> bool:
 	return OS.has_feature("android")
 

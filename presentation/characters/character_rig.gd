@@ -23,14 +23,21 @@ static func selectable_index(style: String) -> int:
 	return maxi(SELECTABLE.find(LEGACY.get(style, style)), 0)
 
 
+static func available_style(style: String) -> String:
+	if style in ["operative", "spacer"] and (OS.has_feature("offline") or not ResourceLoader.exists(MeshyRig.rig_scene_path(style))):
+		return "sentinel" if style == "operative" else "vanguard"
+	return style
+
+
 static func selectable_style(index: int) -> String:
-	return SELECTABLE[posmod(index, SELECTABLE.size())]
+	var s: String = SELECTABLE[posmod(index, SELECTABLE.size())]
+	return available_style(s)
 
 
 static func create(style: String, variant: int = 0) -> CharacterRig:
 	match style:
 		"sentinel", "vanguard", "operative", "spacer":
-			return MeshyRig.new(style)
+			return MeshyRig.new(available_style(style))
 		"armored":
 			return ArmoredRig.new()
 		"astronaut":

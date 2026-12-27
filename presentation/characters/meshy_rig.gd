@@ -91,6 +91,8 @@ func _init(p_character: String = "sentinel") -> void:
 static func paths() -> PackedStringArray:
 	var out := PackedStringArray()
 	for c: String in CharacterRig.SELECTABLE:
+		if not ResourceLoader.exists(rig_scene_path(c)):
+			continue
 		out.append_array([rig_scene_path(c), tier_mesh_path(c, current_tier()), tier_material_path(c, current_tier()),
 				finger_skin_path(c), anims_path(c)])
 	return out

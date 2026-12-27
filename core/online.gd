@@ -26,7 +26,7 @@ var _info_sending: bool = false
 
 
 func _ready() -> void:
-	if Platform.is_dedicated_server() or not ClassDB.class_exists("EOSGMultiplayerPeer"):
+	if Platform.is_dedicated_server() or Platform.is_offline_product() or not ClassDB.class_exists("EOSGMultiplayerPeer"):
 		return
 	var script: GDScript = load(BACKEND)
 	if script == null or not script.configured():

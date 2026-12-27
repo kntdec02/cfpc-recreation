@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, tactical/offline, feat/cf-av-fidelity, feat/cf-maps-visual-ci]
+    branches: [main, tactical/offline, feat/cf-av-fidelity, feat/cf-maps-visual-ci, feat/cf-offline-product]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -211,6 +211,73 @@ jobs:
           name: ionfall-${{ github.run_number }}-android
           path: build/android/
           retention-days: 3
+
+  build-android-offline:
+    needs: test
+    if: github.ref_name == 'feat/cf-offline-product' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platform-tools" "platforms;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS" "ndk;$ANDROID_NDK" >/dev/null
+
+      - uses: ./.github/actions/godot-project
+        with:
+          native: linux android
+
+      - name: Export Switchyard Standalone Offline APK and audit contents
+        run: |
+          set -euo pipefail
+          python3 tools/write_build_info.py --platform android --arch arm64 --config debug
+          # Ensure EOS GDExtension cannot be bundled via extension_list.cfg or Gradle
+          rm -rf addons/epic-online-services-godot
+          if [ -f .godot/extension_list.cfg ]; then
+            sed -i '/eosg\.gdextension/d' .godot/extension_list.cfg
+          fi
+          mkdir -p build/android-offline
+          timeout 1800 godot --headless --install-android-build-template --export-debug "Android Offline" build/android-offline/switchyard-offline.apk 2>&1 | tee export-offline.log
+          if grep -q "ERROR" export-offline.log; then echo "::error::Android Offline export logged errors"; exit 1; fi
+          APK=build/android-offline/switchyard-offline.apk
+          AUDIT=build/android-offline/audit.txt
+          test -f "$APK"
+          SIZE_MB=$(python3 -c 'import os,sys; print(f"{os.path.getsize(sys.argv[1])/1048576:.2f}")' "$APK")
+          {
+            echo "=== Switchyard Offline APK size: ${SIZE_MB} MB ==="
+            echo "=== Top 25 largest entries in APK ==="
+            unzip -l "$APK" | sort -k1 -n -r | head -n 25 || true
+          } | tee "$AUDIT"
+          echo "=== Verify NO EOS libraries ==="
+          if unzip -l "$APK" | grep -E -i "eosg|eossdk"; then
+            echo "::error::EOS library leaked into offline APK!"
+            exit 1
+          fi
+          echo "=== Check AndroidManifest permissions ==="
+          AAPT2="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/aapt2"
+          if [ -x "$AAPT2" ]; then
+            "$AAPT2" dump permissions "$APK" | tee -a "$AUDIT"
+            if grep -q "android.permission.INTERNET" "$AUDIT"; then
+              echo "::warning::INTERNET permission still present in APK manifest (check Godot Android template defaults)"
+            fi
+          fi
+          bash tools/check_16kb.sh "$APK"
+
+      - name: Upload Switchyard Offline APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: switchyard-offline-${{ github.run_number }}-apk
+          path: build/android-offline/
+          retention-days: 7
 
   visual-capture:
     needs: test

@@ -186,8 +186,15 @@ func _on_visibility_changed() -> void:
 		_refresh()
 
 
+func _is_character_available(i: int) -> bool:
+	var style: String = CharacterRig.SELECTABLE[i]
+	return CharacterRig.available_style(style) == style
+
+
 func _pick_character(index: int) -> void:
 	var i := posmod(index, CharacterRig.SELECTABLE.size())
+	if not _is_character_available(i):
+		return
 	if Unlocks.character_level(CharacterRig.SELECTABLE[i]) > Unlocks.level():
 		return
 	_character = i
@@ -207,7 +214,7 @@ func _pick_primary(index: int) -> void:
 func _cycle_character(dir: int) -> void:
 	for step in range(1, CharacterRig.SELECTABLE.size()):
 		var i := posmod(_character + dir * step, CharacterRig.SELECTABLE.size())
-		if Unlocks.character_level(CharacterRig.SELECTABLE[i]) <= Unlocks.level():
+		if _is_character_available(i) and Unlocks.character_level(CharacterRig.SELECTABLE[i]) <= Unlocks.level():
 			_pick_character(i)
 			return
 
@@ -249,9 +256,11 @@ func _refresh() -> void:
 		if i > 0:
 			_swatches[i].text = (tr("CUSTOMIZE_LOCKED") % Unlocks.color_level(i)) if locked else ""
 	for i in _character_buttons.size():
+		var available := _is_character_available(i)
+		_character_buttons[i].visible = available
 		var need := Unlocks.character_level(CharacterRig.SELECTABLE[i])
 		var locked := need > level
-		_character_buttons[i].disabled = locked
+		_character_buttons[i].disabled = locked or not available
 		_character_buttons[i].text = tr(CharacterRig.SELECTABLE_KEYS[i]) + \
 				("\n" + tr("CUSTOMIZE_LOCKED") % need if locked else "")
 		_character_buttons[i].add_theme_font_size_override("font_size", 15 if locked else 20)

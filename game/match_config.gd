@@ -58,6 +58,7 @@ static func open_rejoin() -> Dictionary:
 ## (docs/perf/host-caps.md) and 8 online: 16 hasn't been measured through
 ## the EOS relays.
 const PHONE_HOST_CAP := 4
+const OFFLINE_CAP := 8  ## 1v1 through 4v4 offline tactical matches
 const PC_HOST_CAP := 16
 const PC_ONLINE_HOST_CAP := 8
 
@@ -88,6 +89,8 @@ static func profile_bots() -> int:
 func max_combatants() -> int:
 	if Platform.get_user_arg("--host-cap").is_valid_int():  # dev: host tests
 		return clampi(Platform.get_user_arg("--host-cap").to_int(), 2, Protocol.MAX_PEERS)
+	if mode == Mode.OFFLINE:
+		return OFFLINE_CAP
 	if Platform.is_mobile():
 		return PHONE_HOST_CAP
 	return PC_ONLINE_HOST_CAP if online else PC_HOST_CAP

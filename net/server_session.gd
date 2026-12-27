@@ -97,6 +97,8 @@ var bot_fill: int = 0
 var bot_count: int = -1
 ## Co-op waves: spawns and clears the waves (null in other modes).
 var waves: WaveDirector
+## Classic Elimination round rules (null in other modes).
+var elimination: EliminationRules
 ## Recent (claimed - expected) view tick errors, for diagnostics and tests.
 var view_errors := FrameStats.new(600)
 ## Wall time of the last tick (simulation + snapshots), in microseconds.
@@ -172,12 +174,14 @@ func start(port: int, movement_config: MovementConfig, weapons: Array[WeaponData
 	world.teams_enabled = GameMode.is_team_mode(game_mode)
 	world.kills_score_for_team = game_mode == GameMode.TDM
 	world.friendly_fire = friendly_fire and game_mode != GameMode.WAVES
-	world.respawn_ticks = GameMode.respawn_ticks(game_mode)
+	world.respawn_ticks = 0x7FFFFFFF if game_mode == GameMode.ELIMINATION else GameMode.respawn_ticks(game_mode)
 	world.configure(_rng.randi(), movement, spawns, spots)
 	if game_mode == GameMode.CTF:
 		world.configure_flags(flag_bases)
 	if game_mode == GameMode.WAVES:
 		waves = WaveDirector.new(self)
+	elif game_mode == GameMode.ELIMINATION:
+		elimination = EliminationRules.new()
 	add_child(world)
 	add_child(transport)
 	if port >= 0 or peer != null:
@@ -412,6 +416,10 @@ func _physics_process(_delta: float) -> void:
 		commands[local_player_id] = local_command
 	for id in bots:
 		commands[id] = bots[id].command_for(world.tick, world.get_player(id))
+	if phase == MatchPhase.PLAYING and elimination != null and elimination.is_frozen():
+		for id in commands:
+			var cmd: PlayerCommand = commands[id]
+			commands[id] = PlayerCommand.neutral_from(cmd, cmd.tick)
 	var t_sim := Time.get_ticks_usec()
 	world.step(commands, stalled)
 	last_sim_usec = Time.get_ticks_usec() - t_sim
@@ -566,7 +574,7 @@ func _set_phase(p: int, ends: int) -> void:
 	phase = p
 	phase_seq = (phase_seq + 1) & 0xFF
 	phase_ends_tick = ends
-	world.damage_enabled = MatchPhase.allows_damage(p)
+	world.damage_enabled = MatchPhase.allows_damage(p) and (elimination == null or elimination.allows_damage())
 	if networked:
 		var msg := Protocol.encode_phase(match_id, phase_seq, phase, world.tick, ends, world.match_seed)
 		for c: Client in clients.values():
@@ -606,11 +614,32 @@ func _update_phase() -> void:
 				_set_phase(MatchPhase.PLAYING, world.tick + time_limit_ticks)
 				if waves != null:
 					waves.reset(world.tick)
+				elif elimination != null:
+					elimination.reset(world.tick, Balance.MODES)
+					world.damage_enabled = elimination.allows_damage()
 		MatchPhase.PLAYING:
 			if waves != null:  # co-op: the waves decide, there is no time limit
 				var decided := waves.step()
 				if decided != 0:
 					_end_match(decided)
+				return
+			if elimination != null:
+				var alive_counts := PackedInt32Array([0, 0])
+				var hp_sums := PackedFloat32Array([0.0, 0.0])
+				for p: SimPlayer in world.players.values():
+					if p.state.alive and (p.team == 0 or p.team == 1):
+						alive_counts[p.team] += 1
+						hp_sums[p.team] += p.state.health + p.state.shield
+				var ev := elimination.step(world.tick, alive_counts, hp_sums)
+				world.damage_enabled = elimination.allows_damage()
+				if ev == "round_next":
+					world.reset_round(world.match_seed + elimination.round_number)
+					world.team_scores = elimination.team_rounds.duplicate()
+				elif ev == "round_end":
+					world.team_scores = elimination.team_rounds.duplicate()
+				elif ev == "match_end":
+					world.team_scores = elimination.team_rounds.duplicate()
+					_end_match(elimination.match_winner() + 1)
 				return
 			var scores := _victory_scores()
 			var top := -999
