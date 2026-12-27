@@ -108,6 +108,10 @@ runs:
       shell: bash
       run: bash native/build.sh ${{ inputs.native }}
 
+    - name: Synthesize tactical ballistic SFX
+      shell: bash
+      run: python3 tools/gen_tactical_sounds.py
+
     - name: Import project
       shell: bash
       run: timeout 600 godot --headless --import
