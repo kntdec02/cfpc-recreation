@@ -21,6 +21,7 @@ func _ready() -> void:
 	var log := FileAccess.open(_out.path_join("timings.txt"), FileAccess.WRITE)
 	await _capture_maps(log)
 	await _capture_fp_weapons(log)
+	await _capture_fp_actions(log)
 	log.close()
 	print("cf_capture: done -> %s" % _out)
 	get_tree().quit()
@@ -44,14 +45,17 @@ func _capture_maps(log: FileAccess) -> void:
 		# Elevated overview shot
 		cam.look_at_from_position(Vector3(-18, 13, 18), Vector3(0, 1.5, 0), Vector3.UP)
 		await _snap(log, "%s_overview" % map_id)
-		# First-person spawn sightline shot
-		var sp: Transform3D = g.spawn_points()[0]
+		# First-person spawn sightline shot (open doorway / alley sightline)
+		var sp_idx := 4 if map_id == "depot" else 0
+		var sp: Transform3D = g.spawn_points()[sp_idx]
 		var fwd := -sp.basis.z
 		fwd.y = 0.0
 		var eye := sp.origin + Vector3.UP * 1.6
-		cam.look_at_from_position(eye, eye + fwd.normalized() * 10.0, Vector3.UP)
+		cam.look_at_from_position(eye, eye + fwd.normalized() * 12.0, Vector3.UP)
 		await _snap(log, "%s_spawn_fp" % map_id)
-		# Character lineup in courtyard at ~6 m
+		# Character lineup in open yard lane (~6 m away, clear of center crates)
+		var lane_z := 8.2 if map_id == "depot" else 4.0
+		var cam_z := 2.4 if map_id == "depot" else -1.6
 		var visuals: Array[PlayerVisual] = []
 		var states: Array[PlayerSimState] = []
 		for i in 2:
@@ -61,13 +65,13 @@ func _capture_maps(log: FileAccess) -> void:
 			var s := PlayerSimState.new()
 			s.alive = true
 			s.move_state = PlayerSimState.Move.GROUND
-			s.position = Vector3(-1.2 + i * 2.4, 0.0, 4.0)
+			s.position = Vector3(-1.3 + i * 2.6, 0.0, lane_z)
 			s.yaw = 0.0
 			s.init_weapons(Loadouts.make(i))
 			v.update_from(null, s, 1.0, _time)
 			visuals.append(v)
 			states.append(s)
-		cam.look_at_from_position(Vector3(0, 1.6, -1.8), Vector3(0, 1.15, 4.0), Vector3.UP)
+		cam.look_at_from_position(Vector3(0, 1.6, cam_z), Vector3(0, 1.15, lane_z), Vector3.UP)
 		for f in 6:
 			for i in visuals.size():
 				visuals[i].update_from(null, states[i], 1.0, _time)
@@ -90,7 +94,7 @@ func _capture_fp_weapons(log: FileAccess) -> void:
 	add_child(fpv)
 	fpv.set_character(CharacterRig.SELECTABLE[0], Color(0.35, 0.55, 0.40))
 	fpv.camera.current = true
-	var sp: Transform3D = g.spawn_points()[0]
+	var sp: Transform3D = g.spawn_points()[4]
 	var yaw := atan2(-(-sp.basis.z).x, -(-sp.basis.z).z)
 	for w_idx: int in [Weapons.PULSE, Weapons.PISTOL, Weapons.RAIL]:
 		var w: WeaponData = Weapons.at(w_idx)
@@ -110,11 +114,56 @@ func _capture_fp_weapons(log: FileAccess) -> void:
 	g.queue_free()
 
 
-func _snap(log: FileAccess, label: String) -> void:
-	for i in WARM_FRAMES:
+func _capture_fp_actions(log: FileAccess) -> void:
+	var g := Maps.gameplay("junction")
+	var p := Maps.presentation("junction")
+	add_child(g)
+	add_child(p)
+	var fpv := FirstPersonView.new()
+	add_child(fpv)
+	fpv.set_character(CharacterRig.SELECTABLE[0], Color(0.35, 0.55, 0.40))
+	fpv.camera.current = true
+	var sp: Transform3D = g.spawn_points()[0]
+	var yaw := atan2(-(-sp.basis.z).x, -(-sp.basis.z).z)
+	var w: WeaponData = Weapons.at(Weapons.PULSE)
+	var s := PlayerSimState.new()
+	s.alive = true
+	s.move_state = PlayerSimState.Move.GROUND
+	s.position = sp.origin
+	s.yaw = yaw
+	s.init_weapons([w, Weapons.at(Weapons.PISTOL)])
+	fpv.set_scope(null)
+	# Prime viewmodel
+	for f in 6:
+		fpv.update_view(sp.origin, 1.6, yaw, 0.0, s, w, 1.0 / 60.0)
+		await get_tree().process_frame
+	# Firing / muzzle flash frame
+	fpv.kick(1.0)
+	fpv.update_view(sp.origin, 1.6, yaw, 0.0, s, w, 1.0 / 120.0)
+	await _snap(log, "fp_pulse_fire", 1, 1)
+	# Reload mid-motion (mag drop / cant)
+	s.reload[0] = int(w.reload_ticks * 0.62)
+	for f in 6:
+		fpv.update_view(sp.origin, 1.6, yaw, 0.0, s, w, 1.0 / 60.0)
+		await get_tree().process_frame
+	await _snap(log, "fp_pulse_reload", 2, 2)
+	# Weapon switch mid-dip
+	s.reload[0] = 0
+	s.switch_ticks = int(w.raise_ticks * 0.5)
+	for f in 4:
+		fpv.update_view(sp.origin, 1.6, yaw, 0.0, s, w, 1.0 / 60.0)
+		await get_tree().process_frame
+	await _snap(log, "fp_pulse_switch", 2, 2)
+	fpv.queue_free()
+	p.queue_free()
+	g.queue_free()
+
+
+func _snap(log: FileAccess, label: String, warm: int = WARM_FRAMES, measure: int = MEASURE_FRAMES) -> void:
+	for i in warm:
 		await get_tree().process_frame
 	var t0 := Time.get_ticks_usec()
-	for i in MEASURE_FRAMES:
+	for i in measure:
 		await get_tree().process_frame
 	var avg_ms := (Time.get_ticks_usec() - t0) / 1000.0 / float(MEASURE_FRAMES)
 	await RenderingServer.frame_post_draw

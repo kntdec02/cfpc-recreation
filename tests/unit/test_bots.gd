@@ -188,7 +188,13 @@ func test_roaming_bots_keep_moving() -> void:
 			world.remove_player(id)
 		brains = {}
 		var bot_id := 3000 + round
-		world.add_player(bot_id, Loadouts.ffa(), "Bot %d" % round, true)
+		var bot := world.add_player(bot_id, Loadouts.ffa(), "Bot %d" % round, true)
+		var arena_cfg: MovementConfig = bot.config.duplicate()
+		arena_cfg.allow_mantle = true
+		arena_cfg.allow_double_jump = true
+		arena_cfg.gravity = 15.0
+		arena_cfg.jump_velocity = 6.0
+		bot.config = arena_cfg
 		brains[bot_id] = BotBrain.new(world, nav, bot_id, 51 + round * 7)
 		# The bug froze a bot for good; a rare short snag (stuck recovery
 		# gets it out) is fine, so fail on two still windows in a row.

@@ -50,8 +50,10 @@ static func boxes() -> Array:
 		out.append([Kind.WALL, Vector3(12.2 * sx, 2.4, -7.2), Vector3(0.6, 4.8, 7.6), Vector3.ZERO])
 		out.append([Kind.WALL, Vector3(12.2 * sx, 2.4, 7.2), Vector3(0.6, 4.8, 7.6), Vector3.ZERO])
 		out.append([Kind.STEEL, Vector3(12.2 * sx, 4.4, 0), Vector3(0.7, 0.8, 6.8), Vector3.ZERO])
-		# Covered warehouse bay roof
+		# Covered warehouse bay roof + structural steel corner columns
 		out.append([Kind.STEEL, Vector3(16.5 * sx, 4.95, 0), Vector3(8.2, 0.35, 22), Vector3.ZERO])
+		out.append([Kind.STEEL, Vector3(12.6 * sx, 2.45, -10.8), Vector3(0.45, 4.9, 0.45), Vector3.ZERO])
+		out.append([Kind.STEEL, Vector3(12.6 * sx, 2.45, 10.8), Vector3(0.45, 4.9, 0.45), Vector3.ZERO])
 		# Corner supply crates inside bays & side alleys
 		out.append([Kind.CRATE, Vector3(15.2 * sx, 0.6, -6.5), Vector3(1.6, 1.2, 1.6), Vector3.ZERO])
 		out.append([Kind.CRATE, Vector3(15.2 * sx, 0.6, 6.5), Vector3(1.6, 1.2, 1.6), Vector3.ZERO])

@@ -62,6 +62,17 @@ var _sidestep_until: int = 0
 var _traversal: int = T.NONE
 var _traversal_jumps: int = 0
 var _destination := Vector3.INF  ## explicit roam target (objectives, pickups)
+## Phase 6 tactical state: corner-peek/angle-hold cycle, burst discipline,
+## flank route preference, and team anti-clustering.
+var _flank_sign: int = 0  ## -1 left, 0 direct, +1 right
+var _flank_waypoint := Vector3.INF
+var _burst_ticks: int = 0
+var _burst_pause_until: int = 0
+var _peek_crouch_until: int = 0
+var _damage_angle_error: float = deg_to_rad(35.0)
+var _burst_max_ticks: int = 26
+var _burst_pause_ticks: int = 12
+var _crouch_chance: float = 0.25
 ## Co-op waves: hunt the nearest human instead of roaming.
 var hunt: bool = false
 
@@ -96,15 +107,52 @@ func _init(world: SimWorld, nav: BotNavigation, id: int, seed_value: int, p_diff
 	_grenade_chance = t.grenade_chance
 	_recoil_control = t.recoil_control
 	_noise_phase = Vector4(_rng.randf() * TAU, _rng.randf() * TAU, _rng.randf() * TAU, _rng.randf() * TAU)
+	# Tactical skill scaling by difficulty (no wallhacks, no perfect aim).
+	match difficulty:
+		Difficulty.EASY:
+			_damage_angle_error = deg_to_rad(55.0)
+			_burst_max_ticks = 48
+			_burst_pause_ticks = 16
+			_crouch_chance = 0.05
+		Difficulty.NORMAL:
+			_damage_angle_error = deg_to_rad(35.0)
+			_burst_max_ticks = 28
+			_burst_pause_ticks = 12
+			_crouch_chance = 0.22
+		Difficulty.HARD:
+			_damage_angle_error = deg_to_rad(20.0)
+			_burst_max_ticks = 20
+			_burst_pause_ticks = 10
+			_crouch_chance = 0.42
+		_:
+			_damage_angle_error = deg_to_rad(10.0)
+			_burst_max_ticks = 16
+			_burst_pause_ticks = 9
+			_crouch_chance = 0.55
+	var slot_hash := posmod(_id + _rng.randi(), 3)
+	_flank_sign = -1 if slot_hash == 1 else (1 if slot_hash == 2 else 0)
 
 
-## Damage tells a bot where its attacker is, even out of sight.
+## Damage gives an approximate direction sector to investigate — never exact
+## cross-map coordinates of a hidden attacker.
 func on_event(e: Dictionary) -> void:
 	if e.type == "hit" and e.target == _id and e.attacker != _id:
 		var attacker: SimPlayer = _world.players.get(e.attacker)
-		if attacker != null and not _visible:
-			_last_seen_pos = attacker.state.position
+		var victim: SimPlayer = _world.players.get(_id)
+		if attacker != null and victim != null and not _visible:
+			var to_att := attacker.state.position - victim.state.position
+			to_att.y = 0.0
+			var dist := to_att.length()
+			if dist < 0.01:
+				return
+			var dir := to_att / dist
+			var err := _rng.randf_range(-_damage_angle_error, _damage_angle_error)
+			var noisy_dir := dir.rotated(Vector3.UP, err)
+			var est_dist := clampf(dist * 0.55, 5.0, 13.0)
+			var approx := victim.state.position + noisy_dir * est_dist
+			_last_seen_pos = _nav.closest_point(approx) if _nav != null and _nav.ready_for_queries else approx
 			_last_seen_tick = _world.tick
+			_flank_waypoint = Vector3.INF
 			target_id = e.attacker
 
 
@@ -115,6 +163,10 @@ func command_for(tick: int, p: SimPlayer) -> PlayerCommand:
 		_yaw = s.yaw
 		_pitch = 0.0
 		_path = []
+		_flank_waypoint = Vector3.INF
+		_burst_ticks = 0
+		_burst_pause_until = 0
+		_peek_crouch_until = 0
 		_slot = SLOT_PRIMARY
 		goal = Goal.ROAM
 		target_id = 0
@@ -142,8 +194,23 @@ func command_for(tick: int, p: SimPlayer) -> PlayerCommand:
 		Goal.ATTACK:
 			move = _attack_move(tick, p, target)
 			look_at = _aim_point(target, p)
+			if tick < _peek_crouch_until and s.move_state != PlayerSimState.Move.AIR:
+				held |= Held.CROUCH
 		Goal.CHASE:
-			move = _follow(tick, p, _last_seen_pos)
+			var chase_target := _last_seen_pos
+			if _flank_sign != 0 and p.state.position.distance_to(_last_seen_pos) > 12.0:
+				if _flank_waypoint == Vector3.INF:
+					var mid := (p.state.position + _last_seen_pos) * 0.5
+					var dir := (_last_seen_pos - p.state.position)
+					dir.y = 0.0
+					if dir.length_squared() > 1.0:
+						var perp := Vector3(-dir.z, 0.0, dir.x).normalized() * float(_flank_sign) * 6.5
+						_flank_waypoint = _nav.closest_point(mid + perp)
+				if _flank_waypoint != Vector3.INF and p.state.position.distance_to(_flank_waypoint) > 3.5:
+					chase_target = _flank_waypoint
+				else:
+					_flank_waypoint = Vector3.INF
+			move = _follow(tick, p, chase_target)
 			held |= run_held if move.length() > 0.5 else 0
 		Goal.RETREAT, Goal.PICKUP, Goal.OBJECTIVE:
 			move = _follow(tick, p, _path_goal)
@@ -165,6 +232,7 @@ func command_for(tick: int, p: SimPlayer) -> PlayerCommand:
 					_last_repath = -100000
 				move = _follow(tick, p, _path_goal)
 			held |= run_held if move.length() > 0.5 else 0
+	move = _apply_team_separation(p, move)
 	move = _stuck_recovery(tick, p, move)
 	held |= _traversal_inputs(p, move)
 	# Look: at the target while fighting, along the way otherwise.
@@ -230,10 +298,13 @@ func _perceive(tick: int, p: SimPlayer) -> void:
 		if not was_visible or best != target_id:
 			_seen_since = tick
 			_strafe_until = 0
-			# Splash primaries only at a safe range; the sidearm up close.
+			# Weapon-class selection: splash outside safe band, sniper swaps to
+			# sidearm when rushed up close.
 			var primary := p.state.weapon(SLOT_PRIMARY)
 			_slot = SLOT_PRIMARY
 			if primary.is_projectile() and (best_d < CONFIG.splash_min_range or best_d > CONFIG.splash_max_range):
+				_slot = SLOT_SIDEARM
+			elif primary.scope_overlay and best_d < 7.5 and p.state.mag[SLOT_SIDEARM] > 0:
 				_slot = SLOT_SIDEARM
 			if p.state.grenades > 0 and best_d >= CONFIG.grenade_min_range and best_d <= CONFIG.grenade_max_range \
 					and _rng.randf() < _grenade_chance:
@@ -253,11 +324,13 @@ func _choose_goal(tick: int, p: SimPlayer) -> void:
 		_set_objective(_objective(p))
 		return
 	if _visible and target != null:
-		var losing := s.shield <= 0.0 and s.health < CONFIG.retreat_health \
-				and target.state.shield + target.state.health > s.health + CONFIG.retreat_margin
+		var reloading_dry := s.reload[s.weapon_slot] > 0 and s.mag[SLOT_SIDEARM] <= 0
+		var losing := (s.shield <= 0.0 and s.health < CONFIG.retreat_health \
+				and target.state.shield + target.state.health > s.health + CONFIG.retreat_margin) \
+				or reloading_dry
 		if losing and goal != Goal.RETREAT:
 			goal = Goal.RETREAT
-			_retreat_until = tick + CONFIG.retreat_ticks
+			_retreat_until = tick + (110 if reloading_dry else CONFIG.retreat_ticks)
 			_path_goal = _retreat_point(p, target)
 			_path = []
 			_last_repath = -100000
@@ -359,16 +432,45 @@ func _power_weapon_in_reach(p: SimPlayer) -> bool:
 	return false
 
 
+## Cover-aware retreat: strongly prefers navmesh points that break line of
+## sight from `threat`, balanced against distance gained and travel distance.
 func _retreat_point(p: SimPlayer, threat: SimPlayer) -> Vector3:
 	var best := p.state.position
-	var best_d := -1.0
-	for i in 6:
+	var best_score := -INF
+	var space := p.get_world_3d().direct_space_state
+	var threat_eye := threat.eye_position()
+	for i in 10:
 		var candidate := _nav.random_point()
-		var d := candidate.distance_to(threat.state.position) - candidate.distance_to(p.state.position) * 0.5
-		if d > best_d:
-			best_d = d
+		var score := candidate.distance_to(threat.state.position) - candidate.distance_to(p.state.position) * 0.5
+		if space != null:
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+					threat_eye, candidate + Vector3.UP * 1.2, Sim.LAYER_WORLD))
+			if not hit.is_empty():
+				score += 22.0  # break line of sight to reload/recover safely
+		if score > best_score:
+			best_score = score
 			best = candidate
 	return best
+
+
+## Soft repulsion from nearby living teammates so squads don't stack in
+## doorways or share one piece of cover.
+func _apply_team_separation(p: SimPlayer, move: Vector3) -> Vector3:
+	if not _world.teams_enabled:
+		return move
+	var push := Vector3.ZERO
+	var pos := p.state.position
+	for other: SimPlayer in _world.players.values():
+		if other.net_id == _id or not other.state.alive or other.team != p.team:
+			continue
+		var diff := pos - other.state.position
+		diff.y = 0.0
+		var d := diff.length()
+		if d > 0.05 and d < 2.6:
+			push += (diff / d) * ((2.6 - d) / 2.6) * 0.65
+	if push.length_squared() < 0.001:
+		return move
+	return (move + push).limit_length(1.0)
 
 
 # --- Movement ---
@@ -379,19 +481,33 @@ func _attack_move(tick: int, p: SimPlayer, target: SimPlayer) -> Vector3:
 	var to := target.state.position - p.state.position
 	to.y = 0.0
 	var d := to.length()
+	var w := p.state.weapon(_slot)
+	var approach_beyond := CONFIG.approach_beyond
+	var back_off_within := CONFIG.back_off_within
+	if w != null:
+		if w.pellets > 1:
+			approach_beyond = 9.0
+			back_off_within = 3.0
+		elif w.scope_overlay:
+			back_off_within = 16.0
 	if d > CONFIG.follow_beyond:
 		return _follow(tick, p, target.state.position)
 	if tick >= _strafe_until:
-		_strafe = -_strafe if _rng.randf() < 0.7 else _strafe
-		_strafe_until = tick + _rng.randi_range(30, 80)
+		_strafe = -_strafe if _rng.randf() < 0.72 else _strafe
+		_strafe_until = tick + _rng.randi_range(22, 60)
+		# Classic CF angle hold / crouch-peek burst timing on mid-range duels.
+		if d > 8.5 and d < 32.0 and w != null and w.pellets == 1 and _rng.randf() < _crouch_chance:
+			_peek_crouch_until = tick + _rng.randi_range(20, 42)
 	var dir := to / maxf(d, 0.01)
 	var side := Vector3(-dir.z, 0.0, dir.x) * _strafe
 	var approach := 0.0
-	if d > CONFIG.approach_beyond:
+	if d > approach_beyond:
 		approach = 0.7
-	elif d < CONFIG.back_off_within:
+	elif d < back_off_within:
 		approach = -0.6
-	if _rng.randf() < 0.008:
+	if tick < _peek_crouch_until:
+		side *= 0.25  # steady base while bursting
+	elif _rng.randf() < 0.006:
 		_press(Action.JUMP)
 	return (side + dir * approach).limit_length(1.0)
 
@@ -529,10 +645,25 @@ func _trigger(tick: int, p: SimPlayer, target: SimPlayer, want_yaw: float, want_
 			_press(Action.RELOAD)
 		return 0
 	var aim_error := absf(wrapf(want_yaw - _yaw, -PI, PI)) + absf(want_pitch - _pitch)
-	if aim_error > atan2(0.45, d) + 0.03:
-		return 0
 	var data := s.weapon(w)
+	var err_limit := atan2(0.45, d) + 0.03
+	if data.scope_overlay:
+		err_limit *= 0.6
+	if aim_error > err_limit:
+		_burst_ticks = 0
+		return 0
 	if data.fire_mode == WeaponData.FireMode.AUTO:
+		# Weapon-class burst discipline at mid/long range so recoil resets.
+		if d > 12.0:
+			if tick < _burst_pause_until:
+				return 0
+			_burst_ticks += 1
+			if _burst_ticks > _burst_max_ticks:
+				_burst_ticks = 0
+				_burst_pause_until = tick + _burst_pause_ticks
+				return 0
+		else:
+			_burst_ticks = 0
 		return Held.FIRE
 	if s.cooldown[w] == 0 and s.reload[w] == 0:
 		_press(Action.FIRE)

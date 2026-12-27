@@ -330,20 +330,20 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 		var ru := clampf(1.0 - float(s.reload[s.weapon_slot]) / float(weapon.reload_ticks), 0.0, 1.0)
 		if ru < 0.22:
 			var k := ru / 0.22
-			reload_pos = Vector3(-0.02, -0.05, 0.02) * k
-			reload_rot = Vector3(0.18, 0.24, 0.36) * k
+			reload_pos = Vector3(-0.02, -0.025, 0.02) * k
+			reload_rot = Vector3(0.22, 0.20, 0.34) * k
 		elif ru < 0.55:
 			var k := sin(PI * (ru - 0.22) / 0.33)
-			reload_pos = Vector3(-0.02, -0.05 - 0.07 * k, 0.02 + 0.02 * k)
-			reload_rot = Vector3(0.18 - 0.22 * k, 0.24, 0.36 + 0.16 * k)
+			reload_pos = Vector3(-0.02, -0.025 - 0.04 * k, 0.02 + 0.02 * k)
+			reload_rot = Vector3(0.22 - 0.14 * k, 0.20, 0.34 + 0.14 * k)
 		elif ru < 0.82:
 			var k := sin(PI * (ru - 0.55) / 0.27)
-			reload_pos = Vector3(-0.05 * k, 0.04 * k - 0.03 * (1.0 - k), 0.03)
-			reload_rot = Vector3(0.42 * k, 0.12, 0.32 * (1.0 - k * 0.4))
+			reload_pos = Vector3(-0.04 * k, 0.03 * k - 0.015 * (1.0 - k), 0.025)
+			reload_rot = Vector3(0.38 * k, 0.10, 0.28 * (1.0 - k * 0.4))
 		else:
 			var k := 1.0 - (ru - 0.82) / 0.18
-			reload_pos = Vector3(0.0, -0.03, 0.02) * k
-			reload_rot = Vector3(0.06, 0.08, 0.12) * k
+			reload_pos = Vector3(0.0, -0.02, 0.015) * k
+			reload_rot = Vector3(0.05, 0.07, 0.10) * k
 
 	var dip_pose := switch_dip
 	var hip := WeaponModels.hip_offset(_current_id) * VIEW_DEPTH
@@ -352,7 +352,7 @@ func update_view(feet: Vector3, eye_height: float, yaw: float, pitch: float, s: 
 	pos += Vector3(bob.x + breathe.x, bob.y + breathe.y, 0.0)
 	pos += Vector3(-0.04, -0.06, 0.02) * _pose.x
 	pos += Vector3(-0.01, 0.005, 0.0) * _pose.y
-	pos += Vector3(0.0, -0.11, 0.04) * dip_pose
+	pos += Vector3(0.0, -0.07, 0.03) * dip_pose
 	pos += reload_pos
 	pos += Vector3(0.0, -_land_dip * 0.35, 0.0)
 	pos.z += _recoil * 0.045
